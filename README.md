@@ -1,5 +1,7 @@
 # 영수증 파일명 변환기 (Receipt Renamer)
 
+**Windows 프로그램 바로 받기:** https://github.com/sepapuri-lgtm/test/releases/latest/download/ReceiptRenamer.exe (로그인 없이 누르면 exe가 받아집니다)
+
 카드 영수증 이미지(JPG·PNG·HEIC·WEBP·BMP)와 PDF를 읽어 **사용자·결제일·금액·가맹점**을 추출하고,
 `20261007_홍길동_₩45,000_스타벅스.jpg` 같은 이름으로 일괄 정리하는 Windows 데스크톱 프로그램입니다.
 해외 결제는 `20260904_김민배_$22.00_Anthropic.pdf`처럼 결제 통화를 그대로 씁니다.

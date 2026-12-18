@@ -7,6 +7,8 @@ on:
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write   # 다운로드 주소(릴리스)에 exe를 올리기 위해
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,3 +33,19 @@ jobs:
         with:
           name: ReceiptRenamer-exe
           path: dist/ReceiptRenamer.exe
+      # 누구나 로그인 없이 받는 고정 주소:
+      # https://github.com/sepapuri-lgtm/test/releases/latest/download/ReceiptRenamer.exe
+      - name: 다운로드 주소에 exe 올리기
+        if: github.event_name == 'push' && github.ref == 'refs/heads/claude/optimistic-brown-oiga1h'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="커밋 ${GITHUB_SHA::7} 에서 만든 Windows 실행 파일입니다. 서명되지 않아 스마트 앱 컨트롤이 켜져 있으면 실행이 막힐 수 있습니다."
+          if gh release view app-latest >/dev/null 2>&1; then
+            gh release upload app-latest dist/ReceiptRenamer.exe --clobber
+            gh release edit app-latest --notes "$notes" --latest
+          else
+            gh release create app-latest dist/ReceiptRenamer.exe --target "$GITHUB_SHA" \
+              --title "영수증 파일명 변환기 (Windows)" --notes "$notes" --latest
+          fi

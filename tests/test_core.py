@@ -166,11 +166,11 @@ def test_user_priority():
     it = item_with(d)
     resolve_user(it, [])
     assert it.data.user == ""
-    # 카드번호를 못 읽은 영수증 → 함영인
+    # 카드번호를 못 읽은 영수증 → 김미미
     d = ReceiptData(user="")
     it = item_with(d)
     resolve_user(it, m)
-    assert it.data.user == "함영인" and it.data.user_source == "nocard"
+    assert it.data.user == "김미미" and it.data.user_source == "nocard"
     # 카드번호는 읽었지만 매핑표에 없으면 비움
     d = ReceiptData(user="", card_last4="9999")
     it = item_with(d)

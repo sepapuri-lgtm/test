@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 DEFAULT_TEMPLATE = "{결제일}_{사용자}_{금액원화}_{가맹점}"
-NO_CARD_USER = "함영인"  # 카드번호를 못 읽은 영수증의 사용자
+NO_CARD_USER = "김미미"  # 카드번호를 못 읽은 영수증의 사용자
 OLD_DEFAULT_TEMPLATES = ("{결제일}_{사용자}_{금액}원_{가맹점}",)
 
 DEFAULT_SETTINGS = {

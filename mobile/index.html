@@ -362,7 +362,7 @@ function cleanSigner(name) {  // 결재자 칸에서 읽은 글자가 한국 사
   name = String(name || "").replace(/\s+/g, "");
   return /^[가-힣]{2,4}$/.test(name) && !SIGNER_STOP.has(name) && !NOT_A_PERSON.test(name) ? name : "";
 }
-const NO_CARD_USER = "함영인";
+const NO_CARD_USER = "김미미";
 function applyMap(d, map) {
   if (d.manualUser || d.signer) return;  // 직접 고친 사용자, 결재자 이름으로 정한 사용자는 그대로
   const [name, c] = lookupUser(d.card_last4, map, d.card_first4);

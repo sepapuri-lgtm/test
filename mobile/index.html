@@ -1,0 +1,1292 @@
+<title>영수증 변환기 모바일</title>
+<meta name="claude:search" content="휴대폰에서 카드 영수증을 촬영하거나 사진·PDF를 골라 결제일·금액·가맹점·카드번호를 읽고, 정해진 규칙의 파일명으로 바꾼 사본을 ZIP으로 저장하는 모바일 도구입니다. 영수증 카드 목록, 아래에서 올라오는 수정 창, 확대 보기, 하단 고정 버튼으로 이루어진 분홍색 화면입니다. 영수증 정리, 경비 처리, 파일 이름 바꾸기 앱과 비슷합니다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root {
+  --bg: #fff4f8; --panel: #ffffff; --bar: #ffe3ee; --line: #f3c1d4; --ink: #4a1430; --muted: #8a5a71;
+  --accent: #dd3f76; --accent-ink: #ffffff; --accent-soft: #fcd5e3;
+  --warn: #fff1bf; --warn-edge: #e0a800; --fail: #ffdcc6; --fail-ink: #93300f; --ok: #2f7a45;
+  --f-display: "Do Hyeon", "IBM Plex Sans KR", "Apple SD Gothic Neo", sans-serif;
+  --f-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --f-num: "IBM Plex Mono", "IBM Plex Sans KR", ui-monospace, monospace;
+  --gl: max(16px, env(safe-area-inset-left, 0px)); --gr: max(16px, env(safe-area-inset-right, 0px));
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #1d1117; --panel: #28171f; --bar: #331d28; --line: #5b3447; --ink: #fbe7ef; --muted: #c595ab;
+  --accent: #ff6c9e; --accent-ink: #2a0b18; --accent-soft: #4f2236;
+  --warn: #4a3e13; --warn-edge: #e8c04a; --fail: #4f2a1b; --fail-ink: #ffc4a8; --ok: #7fd49a; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #1d1117; --panel: #28171f; --bar: #331d28; --line: #5b3447; --ink: #fbe7ef; --muted: #c595ab;
+  --accent: #ff6c9e; --accent-ink: #2a0b18; --accent-soft: #4f2236;
+  --warn: #4a3e13; --warn-edge: #e8c04a; --fail: #4f2a1b; --fail-ink: #ffc4a8; --ok: #7fd49a; color-scheme: dark }
+* { box-sizing: border-box; min-width: 0 }
+[hidden] { display: none !important }
+html { -webkit-text-size-adjust: 100% }
+body { background: var(--bg); color: var(--ink); font: 16px/1.5 var(--f-body); overflow-x: clip; padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)) }
+body.lock { overflow: hidden }
+.wrap { max-width: 640px; margin: 0 auto; padding-left: var(--gl); padding-right: var(--gr) }
+header { background: var(--accent); color: var(--accent-ink); margin-top: calc(-1 * env(safe-area-inset-top, 0px)); padding-top: calc(env(safe-area-inset-top, 0px) + 20px); padding-bottom: 18px }
+h1 { font: 34px/1.05 var(--f-display); margin: 0 }
+header p { margin: 6px 0 0; font-size: 14px; opacity: .92 }
+header code { font: 12px var(--f-num); background: rgba(255,255,255,.18); padding: 1px 5px; border-radius: 5px; overflow-wrap: anywhere }
+button, .btn { font: 600 16px var(--f-body); min-height: 44px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 12px; padding: 10px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent }
+button.primary, .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent) }
+button:disabled { opacity: .45 }
+button.primary.busy:disabled { opacity: 1; background: var(--bar); border-color: var(--line); color: var(--muted) }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px }
+.add { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin-top: 16px }
+.add label { display: grid; place-items: center; gap: 2px; text-align: center; min-height: 92px; border-radius: 16px; padding: 12px; cursor: pointer; font-weight: 600 }
+.add .cam { background: var(--ink); color: var(--bg) }
+.add .pick { background: var(--panel); border: 2px dashed var(--line) }
+.add label.over { border-color: var(--accent); background: var(--accent-soft) }
+.add svg { width: 30px; height: 30px }
+.add small { font-weight: 400; font-size: 13px; opacity: .8 }
+.add input, .filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none }
+.filebtn { display: flex; align-items: center; justify-content: center; margin-top: 10px; position: relative }
+.seg { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); background: var(--bar); border-radius: 12px; padding: 4px; margin-top: 12px }
+.seg label { text-align: center; padding: 10px 6px; border-radius: 9px; font-weight: 600; font-size: 15px; cursor: pointer; color: var(--muted) }
+.seg input { position: absolute; opacity: 0; pointer-events: none }
+.seg label:has(input:checked) { background: var(--panel); color: var(--accent); box-shadow: 0 1px 4px rgba(0,0,0,.12) }
+.seg label:has(input:focus-visible) { outline: 3px solid var(--accent) }
+.status { font-size: 14px; color: var(--muted); margin: 10px 0 0; min-height: 1.5em }
+.status b { color: var(--accent) }
+.counts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin: 18px 0 8px }
+.counts strong { font: 26px/1 var(--f-display) }
+.counts span { font-size: 14px; color: var(--muted) }
+.counts .total { margin-left: auto; font: 600 15px var(--f-num); color: var(--ink) }
+.list { display: grid; gap: 10px }
+.rc { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: start; text-align: left; width: 100%; padding: 10px 12px 10px 10px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--line); font: inherit; font-weight: 400 }
+.rc.ok { border-left-color: var(--ok) }
+.rc.warn { background: var(--warn); border-left-color: var(--warn-edge) }
+.rc.fail { background: var(--fail); border-left-color: var(--fail-ink); color: var(--fail-ink) }
+.rc.example { opacity: .7; cursor: default }
+.rc .th { width: 56px; height: 72px; border-radius: 8px; background: var(--bar); overflow: hidden; display: grid; place-items: center; font: 600 12px var(--f-num); color: var(--muted) }
+.rc .th img { width: 100%; height: 100%; object-fit: cover; display: block }
+.r1 { display: flex; gap: 8px; align-items: baseline; justify-content: space-between }
+.r1 b { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.r1 .amt { font: 600 17px var(--f-num); white-space: nowrap; font-variant-numeric: tabular-nums }
+.r2 { font-size: 13.5px; color: var(--muted); margin-top: 2px }
+.rc.fail .r2 { color: inherit }
+.fn { display: block; font: 12.5px/1.4 var(--f-num); margin-top: 6px; overflow-wrap: anywhere; word-break: break-all }
+.pill { display: inline-block; font: 600 12px/1 var(--f-body); padding: 4px 8px; border-radius: 999px; background: var(--bar); color: var(--muted); margin-right: 6px; vertical-align: 1px }
+.pill.done { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok) }
+.pill.busy { background: var(--accent-soft); color: var(--accent) }
+.pill.err { background: var(--fail); color: var(--fail-ink) }
+.wm { color: var(--warn-edge); font-weight: 700 }
+.note { font-size: 13.5px; color: var(--muted); margin: 14px 0 0 }
+.dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); border-top: 1px solid var(--line); padding: 10px var(--gr) calc(10px + env(safe-area-inset-bottom, 0px)) var(--gl) }
+.dock .in { max-width: 640px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 52px; gap: 8px }
+.dock button { min-height: 52px; padding: 8px }
+.scrim { position: fixed; inset: 0; z-index: 30; background: rgba(30, 5, 18, .45) }
+.sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--panel); border-radius: 20px 20px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,.25); padding: 8px var(--gr) calc(20px + env(safe-area-inset-bottom, 0px)) var(--gl) }
+.sheet .in { max-width: 640px; margin: 0 auto; display: grid; gap: 12px }
+.grab { width: 44px; height: 5px; border-radius: 3px; background: var(--line); margin: 4px auto 2px }
+.sh { display: flex; align-items: center; gap: 8px }
+.sh h2 { font: 24px/1.1 var(--f-display); margin: 0; flex: 1 }
+.sh button { min-width: 44px; padding: 8px 12px }
+.pv { position: relative; height: 38dvh; min-height: 220px; border-radius: 14px; background: var(--bar); overflow: hidden; display: grid; place-items: center }
+.pv img { width: 100%; height: 100%; object-fit: contain; display: block; cursor: zoom-in }
+.pv .hint { position: absolute; right: 8px; bottom: 8px; font-size: 12.5px; background: var(--panel); color: var(--ink); border-radius: 999px; padding: 4px 10px; pointer-events: none; opacity: .9 }
+.pv .empty { color: var(--muted); padding: 20px; text-align: center }
+.src { font-size: 13px; color: var(--muted); overflow-wrap: anywhere }
+.newname { font: 13px/1.45 var(--f-num); background: var(--bar); border-radius: 10px; padding: 8px 10px; overflow-wrap: anywhere; word-break: break-all }
+.form { display: grid; grid-template-columns: 82px minmax(0, 1fr) 42px; gap: 8px; align-items: center }
+.form label { font-size: 14px; color: var(--muted) }
+.form .conf { font: 12px var(--f-num); text-align: right }
+.form .conf.low { color: var(--warn-edge) }
+.form .conf.hi { color: var(--ok) }
+input[type=text], textarea { font: 16px var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 11px; width: 100%; min-height: 44px }
+#tmpl, #mapText { font-family: var(--f-num); font-size: 15px }
+#mapText { min-height: 180px; resize: vertical }
+.err { color: var(--fail-ink); background: var(--fail); border-radius: 10px; padding: 10px 12px; font-size: 14px }
+.ask { background: var(--accent-soft); border-radius: 12px; padding: 12px; display: grid; gap: 10px; font-size: 15px }
+.row { display: flex; flex-wrap: wrap; gap: 8px }
+.row > button { flex: 1 1 120px }
+.check { display: flex; gap: 10px; align-items: center; min-height: 44px; font-size: 15px }
+.check input { width: 22px; height: 22px; accent-color: var(--accent) }
+.menu { display: grid; gap: 8px }
+.menu button { text-align: left }
+.help { font-size: 13.5px; color: var(--muted); margin: 0 }
+.help code { font: 12.5px var(--f-num); overflow-wrap: anywhere }
+summary { min-height: 44px; display: flex; align-items: center; cursor: pointer }
+pre#rawText { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; font: 12px/1.5 var(--f-num); background: var(--bar); border-radius: 12px; padding: 12px; max-height: 40dvh; overflow-y: auto }
+pre#sumText { margin: 0; white-space: pre; overflow-x: auto; font: 12px/1.5 var(--f-num); background: var(--bar); border-radius: 12px; padding: 12px; max-height: 50dvh }
+.vw { position: fixed; inset: 0; z-index: 40; background: #111; display: grid; grid-template-rows: minmax(0, 1fr) auto }
+.vw .sc { overflow: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch }
+.vw img { display: block; margin: 0 auto; max-width: none; touch-action: pan-x pan-y pinch-zoom }
+.vw .ctl { display: flex; gap: 8px; justify-content: center; padding: 10px var(--gr) calc(10px + env(safe-area-inset-bottom, 0px)) var(--gl); background: #111 }
+.vw .ctl button { background: #2a2a2a; color: #fff; border-color: #444; min-width: 56px }
+.vw .ctl button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
+@media (prefers-reduced-motion: no-preference) { .sheet:not([hidden]) { animation: up .22s ease-out } @keyframes up { from { transform: translateY(40px); opacity: .4 } } }
+</style>
+
+<header><div class="wrap">
+  <h1>영수증 변환기</h1>
+  <p>찍거나 고른 카드 영수증을 읽어 <code>20260921_김민배_₩28,300_개인택시.jpg</code> 같은 이름의 사본을 ZIP으로 저장합니다.</p>
+</div></header>
+
+<main class="wrap">
+  <div class="add">
+    <label class="cam" for="fileCam">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      영수증 촬영<small>카메라로 바로</small>
+      <input type="file" id="fileCam" accept="image/*" capture="environment">
+    </label>
+    <label class="pick" id="drop" for="fileInput">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 16l5-5 4 4 2-2 5 5"/><circle cx="15.5" cy="8.5" r="1.5"/></svg>
+      앨범에서 고르기<small>여러 장 한꺼번에</small>
+      <input type="file" id="fileInput" multiple accept="image/*">
+    </label>
+  </div>
+  <label class="btn filebtn" for="fileDoc">PDF·파일에서 고르기<input type="file" id="fileDoc" multiple accept="application/pdf,image/*"></label>
+  <p class="note">글자는 이 휴대폰 안에서 오프라인 OCR로 읽습니다. 영수증이 밖으로 나가지 않고, 결과는 모두 확인 필요(노란색)로 표시됩니다. 처음 한 번 약 13MB를 불러옵니다.</p>
+  <p class="status" id="status">영수증을 넣고 아래 [추출 시작]을 누르세요.</p>
+
+  <div class="counts" id="counts"></div>
+  <div class="list" id="list"></div>
+  <p class="note">노란 카드는 확인이 필요하고, 주황 카드는 비었거나 실패한 것입니다. 카드를 누르면 사진을 크게 보고 고칠 수 있습니다. HEIC 사진은 아이폰에서 고르면 보통 JPG로 바뀌어 들어옵니다.</p>
+</main>
+
+<nav class="dock" aria-label="주요 작업"><div class="in">
+  <button class="primary" id="btnExtract" disabled>추출 시작</button>
+  <button id="btnStop" hidden>멈추기</button>
+  <button class="primary" id="btnZip" disabled>ZIP 저장</button>
+  <button id="btnMore" aria-label="더 보기">⋯</button>
+</div></nav>
+
+<div class="scrim" id="scrim" hidden></div>
+
+<section class="sheet" id="ed" hidden aria-label="영수증 확인·수정"><div class="in">
+  <div class="grab"></div>
+  <div class="sh">
+    <button id="edPrev" aria-label="이전 영수증">‹</button>
+    <h2 id="edPos">1 / 1</h2>
+    <button id="edNext" aria-label="다음 영수증">›</button>
+    <button id="edClose">닫기</button>
+  </div>
+  <div class="pv" id="pv">
+    <div class="empty" id="pvEmpty">여는 중…</div>
+    <img id="pvImg" alt="영수증 미리보기" hidden>
+    <span class="hint" id="pvNote" hidden>눌러서 크게 보기</span>
+  </div>
+  <div class="src" id="edSrc"></div>
+  <div class="newname" id="edNew" hidden></div>
+  <div class="err" id="itemErr" hidden></div>
+  <details id="rawBox" hidden><summary class="help">OCR이 읽은 글자 보기</summary><pre id="rawText"></pre><button id="rawCopy">글자 복사</button> <span class="help" id="rawNote"></span></details>
+  <div class="form">
+    <label for="f_date">결제일</label><input type="text" id="f_date" inputmode="numeric" placeholder="20260921"><span class="conf" id="c_date"></span>
+    <label for="f_time">시각</label><input type="text" id="f_time" placeholder="오후 2:32"><span class="conf" id="c_time"></span>
+    <label for="f_user">사용자</label><input type="text" id="f_user"><span class="conf" id="c_user"></span>
+    <label for="f_amount">금액</label><input type="text" id="f_amount" inputmode="decimal" placeholder="₩31,700"><span class="conf" id="c_amount"></span>
+    <label for="f_merchant">가맹점</label><input type="text" id="f_merchant"><span class="conf" id="c_merchant"></span>
+    <label for="f_category">업종</label><input type="text" id="f_category" list="catList" placeholder="숙박·음식점·기타"><span class="conf" id="c_category"></span>
+    <datalist id="catList"><option value="숙박"><option value="음식점"><option value="기타"></datalist>
+    <label for="f_card_last4">카드끝번호</label><input type="text" id="f_card_last4" placeholder="2580"><span class="conf" id="c_card_last4"></span>
+    <label for="f_card_first4">카드앞번호</label><input type="text" id="f_card_first4" inputmode="numeric" placeholder="4289"><span class="conf" id="c_card_first4"></span>
+  </div>
+  <div class="ask" id="askMap" hidden><span id="askText"></span><div class="row"><button class="primary" id="askYes">매핑표에 저장</button><button id="askNo">아니요</button></div></div>
+  <div class="row"><button id="edRedo">다시 추출</button><button id="edDel">목록에서 빼기</button></div>
+</div></section>
+
+<section class="sheet" id="more" hidden aria-label="설정과 도구"><div class="in">
+  <div class="grab"></div>
+  <div class="sh"><h2>설정·도구</h2><button data-close>닫기</button></div>
+  <label for="tmpl" class="help">파일명 규칙 · <code>{결제일} {시각} {사용자} {가맹점} {금액원화} {결제금액} {카드끝번호} {카드사} {업종} {원본명} {순번}</code></label>
+  <input type="text" id="tmpl" spellcheck="false" autocapitalize="off" autocomplete="off">
+  <label class="check" for="keepDates"><input type="checkbox" id="keepDates"> ZIP 안 파일에 원본 날짜 유지</label>
+  <div class="menu">
+    <button id="btnMap">사용자 매핑표</button>
+    <button id="btnSum" disabled>요약 보기</button>
+    <button id="btnClear">목록 비우기</button>
+  </div>
+  <div class="ask" id="askClear" hidden><span>영수증 목록을 모두 지울까요?</span><div class="row"><button class="primary" id="clearYes">모두 지우기</button><button id="clearNo">취소</button></div></div>
+</div></section>
+
+<section class="sheet" id="mapSheet" hidden aria-label="사용자 매핑표"><div class="in">
+  <div class="grab"></div>
+  <div class="sh"><h2>사용자 매핑표</h2><button data-close>닫기</button></div>
+  <p class="help">한 줄에 하나씩 <b>카드번호,이름</b>. 끝 4자리는 <code>2580,김민배</code>(가린 자리는 <code>258*</code>), 앞 4자리는 <code>4289****,김민배</code>. PC 웹 버전과 같은 표를 씁니다.</p>
+  <textarea id="mapText" spellcheck="false" autocapitalize="off" placeholder="2580,김민배&#10;8452,김민배&#10;4289****,김민배"></textarea>
+  <button class="primary" id="btnMapSave">저장</button>
+  <p class="help" id="mapNote"></p>
+</div></section>
+
+<section class="sheet" id="sumSheet" hidden aria-label="요약"><div class="in">
+  <div class="grab"></div>
+  <div class="sh"><h2>요약</h2><button data-close>닫기</button></div>
+  <pre id="sumText"></pre>
+  <button id="btnCopy">복사</button>
+  <p class="help" id="copyNote"></p>
+</div></section>
+
+<div class="vw" id="vw" hidden>
+  <div class="sc" id="vwSc"><img id="vwImg" alt="영수증 확대"></div>
+  <div class="ctl" id="vwCtl"><button data-z="1">맞춤</button><button data-z="2">2배</button><button data-z="3">3배</button><button data-z="4">4배</button><button id="vwClose">닫기</button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<script>
+"use strict";
+{
+// ---------------------------------------------------------------- 규칙 (PC 프로그램 naming.py와 같은 동작)
+const UNKNOWN = "미확인";
+const DEFAULT_TEMPLATE = "{결제일}_{사용자}_{금액원화}_{가맹점}";
+const LOW = 0.8, FIRST4_CONF = 0.7, F = "F:";
+const SYMBOLS = { KRW: "₩", USD: "$", EUR: "€", JPY: "¥", GBP: "£", CNY: "CN¥", HKD: "HK$", AUD: "A$", CAD: "C$" };
+const ZERO = new Set(["KRW", "JPY", "VND"]);
+const HINTS = [["CN¥","CNY"],["HK$","HKD"],["A$","AUD"],["C$","CAD"],["US$","USD"],["₩","KRW"],["￦","KRW"],["원","KRW"],["$","USD"],["달러","USD"],["€","EUR"],["유로","EUR"],["£","GBP"],["¥","JPY"],["엔","JPY"],["위안","CNY"]];
+const CORP = /\(주\)|㈜|주식회사|\(유\)|유한회사|,?\s+(?:Inc|LLC|Ltd|Corp|PBC|GmbH|Limited|Pte)\.?$/g;
+const ALIASES = [[/카카오\s*T|kakao\s*t|카카오\s*모빌리티|카카오\s*택시/i, "카카오택시"], [/^개인\s*택시$/, "개인택시"]];
+const CHECK = ["date", "user", "amount", "merchant"];
+
+const maskify = s => String(s ?? "").replace(/[xX•●○·#?]/g, "*");
+function cleanLast4(v) { const s = maskify(v).replace(/[^\d*]/g, "").slice(-4); return s.length === 4 && /\d/.test(s) ? s : ""; }
+function cardMatches(a, b) { return a.length === 4 && b.length === 4 && [...a].every((x, i) => x === b[i] || x === "*" || b[i] === "*"); }
+function mapKey(text) {
+  const t = maskify(String(text).trim()).replace(/\s/g, "");
+  const m = t.match(/^(?:앞)?(\d{4})(?:[-*]{2,}.*)?$/);
+  if (m && (t.startsWith("앞") || t.length > 4)) return F + m[1];
+  return cleanLast4(t);
+}
+const keyLabel = k => k.startsWith(F) ? k.slice(2) + "****" : k;
+function parseMapLine(line) {
+  line = line.trim().replace(/^"|"$/g, "");
+  if (!line) return null;
+  const m = line.match(/\s*[,，、;\t]\s*|\s+/);
+  if (!m) return null;
+  const key = mapKey(line.slice(0, m.index)), name = line.slice(m.index + m[0].length).replace(/"/g, "").trim();
+  return key && name ? [key, name] : null;
+}
+// 끝번호로 먼저 찾고, 끝번호가 없거나 끝번호로 못 찾으면(OCR이 258*를 208*로 읽은 경우 등) 앞 4자리 항목('4289****')으로 찾는다
+function lookupUser(last4, map, first4) {
+  if (last4) {
+    if (map[last4]) return [map[last4], 1];
+    const names = new Set(Object.entries(map).filter(([k]) => !k.startsWith(F) && cardMatches(last4, k)).map(([, v]) => v));
+    if (names.size === 1) return [[...names][0], 0.85];
+  }
+  return first4 && map[F + first4] ? [map[F + first4], FIRST4_CONF] : ["", 0];
+}
+function money(amount, cur = "KRW", { symbol = true, comma = true } = {}) {
+  if (amount == null) return "";
+  cur = (cur || "KRW").toUpperCase();
+  const p = ZERO.has(cur) ? 0 : 2;
+  const num = Math.abs(amount).toLocaleString("en-US", { minimumFractionDigits: p, maximumFractionDigits: p, useGrouping: comma });
+  const sign = amount < 0 ? "-" : "";
+  if (!symbol) return sign + num;
+  return SYMBOLS[cur] ? sign + SYMBOLS[cur] + num : `${sign}${cur} ${num}`;
+}
+function parseMoney(text, def = "KRW") {
+  const s = String(text ?? "").trim();
+  if (!s) return [null, def];
+  let cur = Object.keys(SYMBOLS).find(c => new RegExp(`\\b${c}\\b`, "i").test(s));
+  if (!cur) cur = (HINTS.find(([h]) => s.includes(h)) || [0, def || "KRW"])[1];
+  const m = s.replace(/\s/g, "").match(/-?\d[\d,]*(?:\.\d+)?/);
+  if (!m) return null;
+  let v = parseFloat(m[0].replace(/,/g, ""));
+  if (s.startsWith("-") && v > 0) v = -v;
+  return [ZERO.has(cur) ? Math.round(v) : Math.round(v * 100) / 100, cur];
+}
+function fmtTime(hhmm, sep = ":") {
+  if (!/^([01]\d|2[0-3])[0-5]\d$/.test(hhmm || "")) return "";
+  const h = +hhmm.slice(0, 2);
+  return `${h < 12 ? "오전" : "오후"} ${h % 12 || 12}${sep}${hhmm.slice(2)}`;
+}
+function parseTime(text) {
+  const s = String(text).trim().toUpperCase();
+  if (!s) return "";
+  const pm = s.includes("오후") || s.includes("PM"), am = s.includes("오전") || s.includes("AM");
+  const d = s.match(/\d+/g) || [];
+  let h, m;
+  if (d.length === 1 && (d[0].length === 3 || d[0].length === 4)) { h = +d[0].slice(0, -2); m = +d[0].slice(-2); }
+  else if (d.length >= 2) { h = +d[0]; m = +d[1]; } else return null;
+  if (pm || am) { if (h < 1 || h > 12) return null; h = (h % 12) + (pm ? 12 : 0); }
+  if (h > 23 || m > 59) return null;
+  return String(h).padStart(2, "0") + String(m).padStart(2, "0");
+}
+const conf = (d, f) => {
+  const v = f === "amount" ? d.amount : d[f];
+  if (v == null || v === "") return 0;
+  return d.conf?.[f] ?? 1;
+};
+function normalize(d, map) {
+  const today = new Date(); today.setHours(23, 59, 59);
+  d.date = String(d.date || "").replace(/\D/g, "");
+  if (d.date) {
+    const y = +d.date.slice(0, 4), mo = +d.date.slice(4, 6), da = +d.date.slice(6, 8);
+    const dt = new Date(y, mo - 1, da);
+    if (d.date.length !== 8 || dt.getMonth() !== mo - 1) d.conf.date = 0;
+    else if (dt > today || y < 2000) d.conf.date = Math.min(conf(d, "date"), 0.3);
+  }
+  d.time = String(d.time || "").replace(/\D/g, "");
+  if (d.time && !/^([01]\d|2[0-3])[0-5]\d$/.test(d.time)) d.time = "";
+  let m = String(d.merchant || "").replace(/\s*[\[(]\s*\d[\d\- ]*[\])]/g, "").replace(CORP, "").replace(/\s+/g, " ").trim();
+  for (const [re, name] of ALIASES) if (re.test(m)) { m = name; break; }
+  d.merchant = m;
+  if (!VAT_EXCLUDED.includes(d.category)) d.category = categorize(m);
+  applyVat(d);
+  d.card_last4 = cleanLast4(d.card_last4);
+  d.card_first4 = /^\d{4}$/.test(d.card_first4 || "") ? d.card_first4 : "";
+  if (NOT_A_PERSON.test(d.user || "")) d.user = "";  // '나래법인'(카드 별칭)·'…'s Organization'은 사람 이름이 아니다
+  // 결재자·서명란에 이름이 있으면 그 사람이 실제 사용자다(법인카드를 다른 사람이 쓴 경우). 매핑표보다 우선
+  d.signer = cleanSigner(d.signer);
+  if (d.signer) { d.user = d.signer; d.conf.user = d.conf.signer ?? 0.7; }
+  applyMap(d, map);
+  return d;
+}
+// 사용자는 카드번호로 정한다: 매핑표에 맞는 카드가 있으면 영수증에서 읽은 이름보다 매핑표가 우선.
+// 사람이 직접 고친 사용자(manualUser)는 건드리지 않는다
+// 업종: 숙박·음식점은 부가세를 뺀 금액(공급가액)을 파일명·요약에 쓴다
+const VAT_EXCLUDED = ["숙박", "음식점"];
+const LODGING = /호텔|모텔|리조트|펜션|게스트\s*하우스|여관|콘도|민박|숙박|스테이|hotel|resort|motel|\binn\b|hostel/i;
+const FOOD = /식당|음식|레스토랑|한식|중식|일식|양식|분식|치킨|피자|버거|국밥|고기|갈비|횟집|카페|커피|베이커리|제과|주점|포차|호프|김밥|냉면|족발|샤브|뷔페|반점|restaurant|cafe|coffee|bistro|kitchen|dining/i;
+const categorize = s => (LODGING.test(s || "") ? "숙박" : FOOD.test(s || "") ? "음식점" : "");
+// 숙박·음식점(원화)이면 부가세 뺀 금액. 영수증에 찍힌 공급가액이 결제 금액과 맞으면 그 값, 아니면 결제 금액 - 결제 금액÷11(반올림)
+function applyVat(d) {
+  if (!VAT_EXCLUDED.includes(d.category) || d.currency !== "KRW" || !(d.amount > 0)) { d.supply = null; return; }
+  const vat = Math.round(d.amount / 11);
+  if (d.supply != null && d.supply > 0 && d.supply < d.amount && Math.abs(d.amount - d.supply - vat) <= 2) return;
+  d.supply = d.amount - vat;
+}
+const shown = d => (d.supply != null ? d.supply : d.amount);  // 파일명·요약에 쓰는 금액
+const NOT_A_PERSON = /법인|카드|회사|조합|organization|inc\b|corp|llc|㈜|\(주\)|주식회사|@/i;
+const SIGNER_STOP = new Set(["서명", "고객", "본인", "확인", "사용자", "결재", "결제", "소지자", "성명", "이름", "회원", "담당", "담당자", "없음"]);
+function cleanSigner(name) {  // 결재자 칸에서 읽은 글자가 한국 사람 이름(한글 2~4자)일 때만
+  name = String(name || "").replace(/\s+/g, "");
+  return /^[가-힣]{2,4}$/.test(name) && !SIGNER_STOP.has(name) && !NOT_A_PERSON.test(name) ? name : "";
+}
+const NO_CARD_USER = "함영인";
+function applyMap(d, map) {
+  if (d.manualUser || d.signer) return;  // 직접 고친 사용자, 결재자 이름으로 정한 사용자는 그대로
+  const [name, c] = lookupUser(d.card_last4, map, d.card_first4);
+  if (name) { d.user = name; d.conf.user = c; d.fromMap = true; }
+  else if (!d.card_last4 && !d.card_first4) { d.user = NO_CARD_USER; d.conf.user = 1; d.fromMap = true; }  // 카드번호가 없는 영수증
+  else if (d.fromMap) { d.user = ""; d.conf.user = 0; d.fromMap = false; }  // 매핑표에서 지운 카드
+}
+function sanitize(name) {
+  name = String(name).replace(/[\\/:*?"<>|\r\n\t]/g, "").replace(/\s+/g, " ").replace(/^[\s.]+|[\s.]+$/g, "");
+  return name || UNKNOWN;
+}
+function renderName(item, seq, template) {
+  const d = item.data, stem = item.file.name.replace(/\.[^.]+$/, "");
+  const v = {
+    "결제일": d.date || UNKNOWN, "시각": fmtTime(d.time) ? fmtTime(d.time, "시") + "분" : UNKNOWN, "사용자": d.user || UNKNOWN,
+    // 금액: 숙박·음식점은 부가세 뺀 금액. 결제 금액 그대로가 필요하면 {결제금액}
+    "금액": money(shown(d), d.currency, { symbol: false, comma: false }) || UNKNOWN, "금액콤마": money(shown(d), d.currency, { symbol: false }) || UNKNOWN,
+    "금액원화": money(shown(d), d.currency) || UNKNOWN, "결제금액": money(d.amount, d.currency) || UNKNOWN, "업종": d.category || "기타", "가맹점": d.merchant || UNKNOWN, "카드끝번호": d.card_last4 || UNKNOWN,
+    "카드앞번호": d.card_first4 || UNKNOWN, "카드사": d.card_company || UNKNOWN, "원본명": stem, "순번": String(seq).padStart(3, "0"),
+  };
+  let out = template || DEFAULT_TEMPLATE;
+  for (const [k, val] of Object.entries(v)) out = out.split("{" + k + "}").join(sanitize(val));
+  return sanitize(out).slice(0, 180);
+}
+const extOf = f => (f.name.match(/\.[^.]+$/) || [""])[0].toLowerCase();
+
+// ---------------------------------------------------------------- 상태
+const S = { items: [], map: {}, template: DEFAULT_TEMPLATE, engine: "ocr", keepDates: false, sel: null, zoom: 2.5, running: false, ctl: null };
+let sample = null, downloads = null, store = null; // store: 매핑표·규칙 저장소 (db 또는 브라우저)
+let nextId = 1;
+const $ = id => document.getElementById(id);
+const needsCheck = it => it.status === "오류" || (it.status === "완료" && CHECK.some(f => conf(it.data, f) < LOW));
+function assignNames() {
+  const taken = new Set();
+  S.items.forEach((it, i) => {
+    if (it.status !== "완료") { it.newName = ""; return; }
+    const base = renderName(it, i + 1, S.template), ext = extOf(it.file);
+    let name = base + ext, n = 2;
+    while (taken.has(name.toLowerCase())) name = `${base}_${n++}${ext}`;
+    taken.add(name.toLowerCase()); it.newName = name;
+  });
+}
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+// ---------------------------------------------------------------- 파일 넣기
+const OK_IMG = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+async function addFiles(files) {
+  let added = 0, skipped = [];
+  for (const file of files) {
+    const isPdf = file.type === "application/pdf" || /\.pdf$/i.test(file.name);
+    if (S.items.some(i => i.file.name === file.name && i.file.size === file.size)) continue;
+    const it = { id: nextId++, file, kind: isPdf ? "pdf" : "image", status: "대기", error: "", data: { conf: {} }, newName: "", thumb: "", preview: "", text: "", blob: null };
+    if (!isPdf && !OK_IMG.includes(file.type || ({ jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", gif: "image/gif" })[extOf(file).slice(1)])) {  // 휴대폰 앨범은 형식을 비워 넘기기도 한다
+      skipped.push(file.name);
+      it.status = "오류"; it.error = /\.hei[cf]$/i.test(file.name) ? "HEIC 사진은 웹에서 열 수 없습니다. JPG로 바꾸거나 PC 프로그램을 쓰세요." : "지원하지 않는 형식입니다 (JPG·PNG·WEBP·PDF).";
+    }
+    S.items.push(it); added++;
+    if (it.status !== "오류") prepare(it).then(render).catch(err => { it.status = "오류"; it.error = "파일을 열 수 없습니다: " + (err?.message || err); render(); });
+  }
+  render();
+  status(`${added}건 추가 (전체 ${S.items.length}건)` + (skipped.length ? ` · 웹에서 열 수 없는 파일 ${skipped.length}개` : ""));
+  if (!S.sel && S.items.length) select(S.items[0].id);
+}
+async function prepare(it) {
+  if (it.kind === "image") {
+    it.preview = URL.createObjectURL(it.file);
+    it.thumb = it.preview;
+    it.blob = await shrink(it.preview, 1800);
+  } else {
+    const pdf = await pdfjsLib.getDocument({ data: await it.file.arrayBuffer() }).promise;
+    const texts = [];
+    for (let p = 1; p <= Math.min(pdf.numPages, 5); p++) {
+      const tc = await (await pdf.getPage(p)).getTextContent();
+      // 일부 PDF 글꼴은 '-'를 빈 문자(코드 0)로 내놓는다: 2508-6014-2444가 숫자로 붙어 보이도록 되돌린다
+      texts.push(tc.items.map(t => t.str.replace(/\x00/g, "-") + (t.hasEOL ? "\n" : " ")).join(""));
+    }
+    it.text = texts.join("\n").trim();
+    const page = await pdf.getPage(1), vp = page.getViewport({ scale: 2 });
+    const cv = document.createElement("canvas"); cv.width = vp.width; cv.height = vp.height;
+    await page.render({ canvasContext: cv.getContext("2d"), viewport: vp }).promise;
+    it.preview = cv.toDataURL("image/jpeg", 0.88); it.thumb = it.preview;
+    if (it.text.length < 30) { it.text = ""; it.blob = await shrink(it.preview, 1800); } // 스캔 PDF는 이미지로 읽는다
+  }
+  if (S.sel === it.id) select(it.id);
+}
+function shrink(src, max) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement("canvas"); cv.width = Math.round(img.naturalWidth * k); cv.height = Math.round(img.naturalHeight * k);
+      cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+      cv.toBlob(b => b ? res(b) : rej(new Error("이미지 변환 실패")), "image/jpeg", 0.88);
+    };
+    img.onerror = () => rej(new Error("이미지를 읽을 수 없습니다"));
+    img.src = src;
+  });
+}
+const drop = $("drop");
+$("fileInput").addEventListener("change", e => { addFiles([...e.target.files]); e.target.value = ""; });
+["dragenter", "dragover"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", e => addFiles([...(e.dataTransfer?.files || [])]));
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { if (!drop.contains(e.target)) { e.preventDefault(); addFiles([...(e.dataTransfer?.files || [])]); } });
+// ---------------------------------------------------------------- AI 추출
+const PROMPT = `카드 영수증(카드 매출전표, 앱 결제 화면, 해외 결제 영수증 포함)에서 아래 항목을 추출하세요.
+읽을 수 없거나 영수증에 없는 항목은 빈 문자열("")로 두고, 추측해서 채우지 마세요.
+
+- user: 영수증에 적힌 카드 소유자(사람) 이름. 대부분 없으니 없으면 "". 카드 별칭("나래법인" 등)·회사명·청구처(Bill to)·이메일은 사람 이름이 아니므로 넣지 마세요.
+- date: 승인(결제) 일자, YYYYMMDD. 이용일자·발행일시보다 승인일자를 우선.
+- time: 승인 시각, HHMM 24시간 형식.
+- amount: 최종 결제 합계 금액, 숫자만(쉼표·통화기호 없이). 공급가액·부가세가 아닌 실제 결제 합계. 원화는 정수("31700"), 외화는 소수점 그대로("22.00"). 취소면 앞에 "-". 카카오T처럼 운행 요금 결제와 부가서비스 요금(예약비 등) 결제가 한 화면에 따로 있으면 두 결제 금액을 합한 값(예: 8,000 + 3,000 → "11000").
+- currency: amount의 통화 ISO 코드(KRW, USD, EUR, JPY ...). 원화면 "KRW".
+- merchant: 가맹점(판매자) 상호. 법인 표기((주), 주식회사, Inc., LLC, PBC 등)는 빼고 지점명은 유지. 카카오T '택시 이용 상세' 화면이면 "카카오택시". 개인택시 단말기 영수증이면 "개인택시".
+- card_last4: 카드번호 마지막 4자리를 인쇄된 그대로. 가려진 자리는 *로(예: "42890993****845*" → "845*"). 없으면 "".
+- card_first4: 카드번호 앞 4자리(보이면). 카카오T처럼 결제수단에 "나래법인 4289"처럼 카드 별칭 뒤 숫자 4자리만 있으면 그것은 카드번호 앞 4자리이므로 여기에 넣고 card_last4는 "".
+- card_company: 카드사 이름(신한, 삼성, KB국민, 하나, Visa 등).
+- approval_no: 승인번호 숫자.
+- category: 가맹점 업종. 호텔·모텔·펜션·리조트 등 숙박(숙박 앱 거래내역서 포함)이면 "숙박", 식당·카페·주점 등 음식점이면 "음식점", 그 밖(교통·택시·통신·구독 등)은 "".
+- supply: 영수증에 공급가액(부가세물품가액·과세물품가액)이 찍혀 있으면 그 금액, 숫자만. 없으면 "".
+- signer: 결재자·서명란·카드 소지자 칸에 적힌 사람 이름(손글씨 서명도 읽을 수 있으면 포함, 예: "김민배"). 알아볼 수 없는 사인·영문 이니셜이거나 칸이 비었으면 "".
+- confidence: 각 항목을 얼마나 확신하는지 0~1. 흐리거나 잘렸거나 후보가 여럿이면 낮게.
+
+다른 말 없이 JSON 객체 하나로만 답하세요. 형식:
+{"user":"","date":"20260921","time":"1159","amount":"28300","currency":"KRW","merchant":"개인택시","card_last4":"258*","card_first4":"","card_company":"하나","approval_no":"24004912","signer":"","category":"","supply":"","confidence":{"user":0,"date":0.95,"time":0.9,"amount":0.95,"merchant":0.9,"card_last4":0.9,"card_first4":0,"card_company":0.8,"approval_no":0.9}}`;
+
+const ERR = {
+  not_granted: "Claude 사용을 허락하지 않아 추출할 수 없습니다. 다시 열고 허락하면 쓸 수 있습니다.",
+  sampling_disabled: "이 계정에서는 Claude를 쓸 수 없습니다.",
+  rate_limited: "요청이 많아 잠시 멈췄습니다. 조금 뒤 [추출 시작]을 다시 누르세요.",
+  session_expired: "로그인이 만료되었습니다. 다시 로그인하세요.",
+  image_rejected: "이 사진은 보낼 수 없습니다(형식이나 크기). 다른 사진을 넣어 보세요.",
+  images_unavailable: "이 화면에서는 사진을 Claude에게 보낼 수 없습니다.",
+  invalid_json: "AI 응답을 해석하지 못했습니다. 다시 추출해 보세요.",
+  refused: "Claude가 이 영수증 처리를 거절했습니다.",
+  empty_completion: "AI가 답을 주지 않았습니다. 다시 추출해 보세요.",
+  ocr_empty: "사진에서 글자를 찾지 못했습니다. 더 밝고 선명한 사진으로 다시 시도하세요.",
+};
+const STOP_ALL = new Set(["not_granted", "sampling_disabled", "rate_limited", "session_expired", "not_declared", "capability_disabled", "capability_removed", "images_unavailable"]);
+const errText = e => ERR[e?.code] || (e?.message ? "오프라인 OCR을 쓸 수 없습니다: " + e.message : "일시적인 오류입니다. 다시 시도하세요.");
+
+function fromRaw(raw) {
+  const c = {};
+  for (const [k, v] of Object.entries(raw?.confidence || {})) c[k] = Math.max(0, Math.min(1, +v || 0));
+  const cur = (String(raw?.currency || "").toUpperCase().replace(/[^A-Z]/g, "").slice(0, 3)) || "KRW";
+  const pm = parseMoney(String(raw?.amount ?? ""), cur);
+  const d = {
+    user: String(raw?.user || "").trim(), date: String(raw?.date || ""), time: String(raw?.time || ""),
+    amount: pm ? pm[0] : null, currency: pm ? pm[1] : cur, merchant: String(raw?.merchant || "").trim(),
+    card_last4: raw?.card_last4 || "", card_first4: String(raw?.card_first4 || "").replace(/\D/g, "").slice(0, 4),
+    card_company: String(raw?.card_company || "").trim(), approval_no: String(raw?.approval_no || "").trim(), signer: String(raw?.signer || "").trim(),
+    category: String(raw?.category || "").trim(), supply: (s => (s ? +s : null))(String(raw?.supply ?? "").split(".")[0].replace(/\D/g, "")), conf: c,
+  };
+  if (!pm && String(raw?.amount || "").trim()) d.conf.amount = 0.5;
+  return d;
+}
+async function extractOne(it, signal) {
+  const input = it.text ? PROMPT + "\n\n영수증 텍스트:\n<receipt_text>\n" + it.text.slice(0, 20000) + "\n</receipt_text>" : PROMPT + "\n\n영수증 이미지가 첨부되어 있습니다.";
+  const raw = await sample.json(input, it.text ? { signal } : { signal, images: [it.blob] });
+  it.data = normalize(fromRaw(raw), S.map);
+  it.status = "완료"; it.error = "";
+}
+async function runExtract() {
+  const ocr = S.engine === "ocr", run = ocr ? ocrExtractOne : extractOne, label = ocr ? "오프라인 OCR로" : "AI로";
+  const todo = S.items.filter(i => (i.status === "대기" || i.status === "오류") && (i.text || (ocr ? i.preview : i.blob)));
+  if (!todo.length) { status("추출할 영수증이 없습니다. 파일을 여는 중이면 잠시 뒤 다시 누르세요."); return; }
+  S.running = true; S.ctl = new AbortController();
+  todo.forEach(i => { i.status = "추출중"; i.error = ""; });
+  render();
+  let done = 0, stopped = "";
+  const queue = [...todo];
+  const worker = async () => {
+    while (queue.length && !stopped && !S.ctl.signal.aborted) {
+      const it = queue.shift();
+      try { await run(it, S.ctl.signal); }
+      catch (e) {
+        if (e?.code === "cancelled") { it.status = "대기"; continue; }
+        it.status = "오류"; it.error = errText(e);
+        if (STOP_ALL.has(e?.code) || (ocr && !e?.code)) stopped = errText(e);  // OCR 엔진을 못 불러오면 전부 멈춘다
+      }
+      done++; status(`${label} 추출 중… <b>${done}/${todo.length}</b>`, true); render();
+      if (S.sel === it.id) select(it.id);
+    }
+  };
+  status(ocr ? `오프라인 OCR로 추출 중… <b>0/${todo.length}</b> (한 장에 몇 초, 어려운 사진은 더 걸립니다)` : `AI로 추출 중… <b>0/${todo.length}</b> (처음이면 Claude 사용 허락 창이 뜹니다)`, true);
+  await Promise.all(ocr ? [worker()] : [worker(), worker()]);  // AI는 두 장씩, OCR은 한 장씩(브라우저 안에서 계산)
+  queue.forEach(i => { if (i.status === "추출중") i.status = "대기"; });
+  S.items.forEach(i => { if (i.status === "추출중") i.status = "대기"; });
+  S.running = false;
+  const check = S.items.filter(needsCheck).length;
+  status(stopped ? stopped : S.ctl.signal.aborted ? "멈췄습니다. 남은 영수증은 [추출 시작]으로 이어서 할 수 있습니다." : `추출 완료 · 확인 필요 <b>${check}건</b>`, true);
+  render();
+}
+$("btnExtract").onclick = runExtract;
+for (const r of document.querySelectorAll("input[name=engine]")) r.addEventListener("change", async () => {
+  S.engine = r.value; render();
+  status(S.engine === "ocr" ? "오프라인 OCR: 인터넷·AI 없이 이 브라우저 안에서 읽습니다. 정확도는 AI보다 낮아 결과는 모두 확인 필요로 표시됩니다." : "AI: Claude가 읽습니다. 처음 한 번 사용 허락을 묻습니다.");
+  await saveStore();
+});
+$("btnStop").onclick = () => S.ctl?.abort();
+// ---------------------------------------------------------------- 오프라인 OCR (PC 프로그램 extractors.py·ocr_windows.py와 같은 규칙)
+// 글자 읽기는 브라우저 안의 Tesseract(한국어+영어). 영수증은 PC 밖으로 나가지 않는다.
+const CARD_COMPANIES = ["KB국민", "국민", "신한", "삼성", "현대", "롯데", "하나", "우리", "비씨", "NH농협", "농협", "씨티", "카카오뱅크", "토스"];
+const CARD_COMPANIES_EN = [["BC", "BC"], ["VISA", "Visa"], ["MASTERCARD", "Mastercard"], ["MASTER", "Mastercard"], ["AMEX", "Amex"], ["AMERICAN EXPRESS", "Amex"], ["JCB", "JCB"], ["UNIONPAY", "UnionPay"]];
+const R = {
+  date: /(20\d{2}|\d{2})\s*[-./년]\s*(\d{1,2})\s*[-./월]\s*(\d{1,2})/g,
+  dateEn: /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,\s*|\s+)(20\d{2})/gi,  // 'October 7, 2026'(쉼표 뒤 공백을 붙인 '7,2026'도)
+  dateOcr: /(?<!\d)(20\d{2})[.\-/]?(\d{2})[.\-/]?(\d{2})(?!\d)/g,       // OCR이 구분자를 빠뜨린 날짜: 202609.10
+  dateOcrYY: /(?<![\d.])(\d{2})[.\-/](\d{2})(\d{2})(?![\d.])/g,        // 26.0922
+  time: /\b([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?\b/g,
+  // 금액은 세 자리 쉼표 묶음만 취한다: OCR이 '23,300원'의 '원'을 숫자로 읽어 '23,3008'이 되어도 23,300
+  amount: /(?:합\s*계|결제\s*금액|승인\s*금액|총\s*액|받을\s*금액|청구\s*금액|합계\s*금액|결제\s*요금|승차\s*요금|이용\s*요금|판매\s*금액|총\s*금액)[^\d\n]{0,10}(\d{1,3}(?:,\d{3})+|[1-9]\d{2,})/g,
+  totalFare: /(?:요\s*금\s*[총종]\s*[액역엑]|Total\s*Fa)[^\n]*\n[^\d\n]{0,5}(\d{1,3}(?:,\d{3})+)/gi,  // 미터기 '요금총액(Total Fare):' 다음 줄 금액
+  amountEn: /(?:amount\s+paid|grand\s+total|total\s+paid|amount\s+due|total)\s*[:\s]\s*((?:US\$|HK\$|A\$|C\$|[$€£¥₩])\s?[\d,]+(?:\.\d{1,2})?|(?:USD|EUR|GBP|JPY|KRW)\s?[\d,]+(?:\.\d{1,2})?)/gi,
+  wonOnly: /(?<![\d,])(\d{1,3}(?:,\d{3})+)\s*[원워위윈훠%]/g,  // Tesseract는 '원'을 %로 읽기도 한다
+  lone: /^[^\S\n]*(\d{1,3}(?:,\d{3})+)\S{0,2}[^\S\n]*$/gm,         // 한 줄에 금액만: '10,600'('원'을 9·4로 읽은 '10,6009'도)
+  // 앞뒤로 숫자가 더 붙은 긴 번호(차량·사업자 번호 '326310063562')나 띄어 읽은 번호 묶음은 카드번호로 보지 않는다
+  card: /(?<![\d*])(\d{4}|\*{4})-?(?:[\d*]{4})-?(?:[\d*]{4})-?([\d*]{3,4})(?![\d*])/,
+  cardLoose: /카드\s*[번버]\s*호[^\n]*?(\d{4})\s*-\S{1,8}-\S{1,8}-(\d{3}[\d*])(?![\d*])/,  // 가린 자리를 엉뚱한 글자로 읽은 '4289-09″-****-8452'
+  // '160, 000'·'14. 545' → 쉼표 묶음. 쉼표 뒤는 '원'을 숫자로 읽어 네 자리가 된 '56, 7302'도 붙인다(금액 규칙이 56,730만 가져간다)
+  spacedComma: /(?<=\d)(?:,\s+(?=\d{3})|\.\s*(?=\d{3}(?!\d)))/g,
+  cardToken: /(?<![\d\w])(\d{4})[-~](?=\S*[^\d\s\-~])\S{3,14}?(\d{3}[\d*])(?![\d*])/,  // 항목명 없이 '4289-09-싸8452'
+  grouped: /(?<![\d,.\-])(\d{1,3}(?:,\d{3})+)(?![\d,])/g,
+  bizNo: /(?<![\w-])[\dA-Za-z]{3}-\d{2}-\d{5}(?!\d)/,  // 첫 숫자를 글자로 읽기도 한다(a06-51-02229)
+  cardEn: /(?:visa|master\s*card|mastercard|amex|american express|jcb|card)\b[^\n\d]{0,20}?(?:ending\s+(?:in\s+)?)?[-*•\s]*(\d{4})\b/i,
+  cardNick: /^\s*[가-힣A-Za-z][가-힣A-Za-z()/· ]{0,20}?\s+(\d{4})\s*$/,  // 카카오T '나래법인 4289' = 카드 앞 4자리
+  payHint: /결제\s*수단|결제\s*카드|카드|payment/i,
+  masked: /(?<![\d*])(\d{3}\*)(?![\d*])/g,                               // '258*' = 끝자리 가린 카드번호
+  approval: /승인\s*번호[^\d\n]{0,5}(\d{6,10})/,
+  signer: /(?:결\s*재\s*자|결\s*제\s*자|서\s*명\s*자?|카\s*드\s*소\s*지\s*자|사\s*용\s*자)(?:\s*[:：)\]]\s*|\s+)([가-힣](?:\s?[가-힣]){1,3})(?![가-힣])/g,  // '결재자: 김민배'
+  approvalSlash: /(?<!\d)(\d{8})\s*\//,
+  merchant: /(?:가맹점(?!\s*번\s*[호오])\s*명?|상\s*호\s*명?|매장\s*명|사업자(?!\s*(?:번호|등록)))\s*[:：]?\s*([^\n]+)/,
+  // 줄 끝이나, PDF에서 옆 칸과 붙어 나온 경우 공백 두 칸 앞까지: 'Anthropic, PBC   @anthropic'
+  merchantEn: /^([A-Z][\w&.' -]{0,60}?,?\s+(?:Inc|LLC|Ltd|Corp|Co|PBC|GmbH|Limited|Pte)\.?)(?=\s{2,}|\s*$)/m,
+};
+const MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+const DATE_HINTS = [/승인\s*일|date\s+paid|paid\s+on|payment\s+date/i, /(결제|거래|판매|매출)\s*일|transaction\s+date|purchase\s+date/i, /일시|일자|날짜|\bdate\b/i];
+// 위에서부터 먼저 맞는 것을 쓴다. 미터기 영수증의 '결제 수단: 카카오T블루'는 카카오T 줄보다 먼저 개인택시로 잡힌다
+const KNOWN_FORMATS = [[/택시\s*이용\s*상세/, "카카오택시"], [/개\s*[인이]\s*.{0,2}\s*시\s*\[\d{10}\]|개인\s*택/, "개인택시"],
+  // 택시 미터기 영수증: 가맹점명이 차량번호(36바4377)이고 탑승 시간·Total Fare가 찍힌다
+  [/탑승\s*시간|Pick-?\s*u[pP]|Drop-?\s*off|Total\s*Fare|(?<!\d)\d{2,3}\s*[바사아자]\s*\d{4}(?!\d)/i, "개인택시"],
+  [/카카오\s*T|kakao\s*t/i, "카카오택시"]];
+const rank = line => { const i = DATE_HINTS.findIndex(h => h.test(line)); return i < 0 ? DATE_HINTS.length : i; };
+function bestByLine(text, collect) {  // 승인일 > 결제·판매일 > 그 밖의 일시 > 단서 없음, 같은 순위면 위쪽 줄
+  const lines = text.split("\n"); let best = null;
+  lines.forEach((line, n) => {
+    const r = Math.min(rank(line), n ? rank(lines[n - 1]) : DATE_HINTS.length);
+    for (const v of collect(line)) if (!best || r < best[0] || (r === best[0] && n < best[1])) best = [r, n, v];
+  });
+  return best ? best[2] : "";
+}
+function findDate(text) {
+  return bestByLine(text, line => {
+    let found = [...line.matchAll(R.date)].map(m => [m[1], m[2], m[3]]);
+    found.push(...[...line.matchAll(R.dateEn)].map(m => [m[3], String(MONTHS[m[1].toLowerCase().slice(0, 3)]), m[2]]));
+    if (!found.length) found = [...line.matchAll(R.dateOcr), ...line.matchAll(R.dateOcrYY)].map(m => [m[1], m[2], m[3]]);
+    // 점 글씨에서 0을 6·8·9로 읽은 달('2026-16-28'의 16)은 0으로 되돌려 본다(16 → 10). 그래도 안 맞으면 버린다
+    const fixMo = mo => (mo >= 1 && mo <= 12 ? mo : +String(mo).padStart(2, "0").replace(/[689]/g, "0"));
+    const maxYear = new Date().getFullYear() + 1;  // '2096'처럼 OCR이 잘못 읽은 미래 연도는 버린다
+    return found.map(([y, mo, da]) => [y.length === 2 ? "20" + y : y, fixMo(+mo), +da])
+      .filter(([y, mo, da]) => +y <= maxYear && mo >= 1 && mo <= 12 && da >= 1 && da <= 31)
+      .map(([y, mo, da]) => `${y}${String(mo).padStart(2, "0")}${String(da).padStart(2, "0")}`);
+  });
+}
+const findTime = text => bestByLine(text, line => [...line.matchAll(R.time)].map(m => m[1].padStart(2, "0") + m[2]));
+function nickFirst4(text) {
+  const lines = text.split("\n");
+  for (let n = 0; n < lines.length; n++) if (R.payHint.test(lines[n]))
+    for (const c of lines.slice(n, n + 3)) { const m = c.match(R.cardNick); if (m) return m[1]; }
+  return "";
+}
+// OCR이 한 글자 틀리기 쉬운 상호 낱말: 한 글자만 다르면 바로잡는다('괄광호텔' → '관광호텔')
+const MERCHANT_WORDS = ["관광호텔", "비즈니스호텔", "주유소", "충전소", "편의점", "휴게소", "주차장", "백화점", "면세점", "리조트", "레스토랑", "커피", "베이커리", "약국", "마트"];
+function fixMerchantWords(name) {
+  for (const word of MERCHANT_WORDS) {
+    const n = word.length; if (n < 3 || name.includes(word)) continue;
+    for (let i = 0; i + n <= name.length; i++) {
+      let diff = 0; for (let j = 0; j < n; j++) if (name[i + j] !== word[j]) diff++;
+      if (diff === 1) { name = name.slice(0, i) + word + name.slice(i + n); break; }
+    }
+  }
+  return name;
+}
+function cleanMerchantLine(line) {  // 상호 줄 앞의 회사 표기('수식회사'처럼 잘못 읽은 것 포함)를 떼고, 이상한 글자가 섞였으면 버린다
+  let tokens = line.split(/\s+/).filter(Boolean);
+  while (tokens.length > 1 && !/[가-힣]/.test(tokens[0])) tokens = tokens.slice(1);  // 한글 상호 앞의 잡글자('TARA 아티크앳…')
+  while (tokens.length > 1 && /[가-힣]/.test(tokens.join(" ")) && !/[가-힣]/.test(tokens[tokens.length - 1])) tokens = tokens.slice(0, -1);  // 뒤의 잡글자('… Eh Ea')
+  for (let i = 0; i < tokens.length - 1; i++)  // 마지막 낱말은 상호 자체일 수 있어(OO여행사) 떼지 않는다
+    if (tokens[i].endsWith("사") || tokens[i].includes("(주)") || tokens[i].includes("㈜")) { tokens = tokens.slice(i + 1); break; }
+  const name = tokens.join(" ").replace(/^[\s~\-.,:;|'"`]+|[\s~\-.,:;|'"`]+$/g, "").replace(/^\(주\)|^㈜|\(주\)$|㈜$/g, "").trim();
+  // 한글 2자 이상이거나 영문 3자 이상이어야 상호로 본다(OCR 잡글자 'es' 같은 것은 버린다).
+  // '(인천동춘점)'처럼 괄호로 시작하면 상호를 못 읽고 지점명만 남은 것이라 버린다
+  if (name.startsWith("(") || (name.replace(/[^가-힣]/g, "").length < 2 && name.replace(/[^A-Za-z]/g, "").length < 3) || !/^[가-힣A-Za-z0-9&()·.\- ]+$/.test(name)) return "";
+  return fixMerchantWords(name);
+}
+// 사업자등록번호와 같은 줄 왼쪽, 번호가 줄 맨 앞이면 바로 윗줄('백소정(인천동춘점)' ↵ '560-31-01562 TEL:…')
+function bizLineMerchant(text) {
+  const lines = text.split("\n").filter(l => l.trim());
+  for (let n = 0; n < lines.length; n++) {
+    const m = lines[n].match(R.bizNo); if (!m) continue;
+    const before = lines[n].slice(0, m.index), name = cleanMerchantLine(before) || (n && !before.trim() && /TEL|전화|대표/i.test(lines[n].slice(m.index + m[0].length)) ? cleanMerchantLine(lines[n - 1]) : "");  // 윗줄은 '번호 TEL:…' 머리일 때만
+    if (name) return name;
+  }
+  return "";
+}
+// 카카오T처럼 운행 요금과 부가서비스 요금(예약비 등)을 따로 결제한 화면이면 두 결제 금액의 합.
+// '부가서비스' 제목 바로 앞의 결제 금액(운행 요금)과 제목 뒤 첫 결제 금액(부가서비스 요금)을 더한다
+function addonTotal(text) {
+  const paid = /결\s*제\s*금\s*액[^\d\n]{0,10}(\d{1,3}(?:,\d{3})+|[1-9]\d{2,})/g, m = text.match(/부\s*가\s*서\s*비\s*스/);
+  if (!m) return null;
+  const before = [...text.slice(0, m.index).matchAll(paid)], after = [...text.slice(m.index + m[0].length).matchAll(paid)];
+  if (!before.length || !after.length) return null;
+  return +before[before.length - 1][1].replace(/,/g, "") + +after[0][1].replace(/,/g, "");
+}
+function vatTotal(text) {  // 공급가액 + 부가세 = 합계인 세 금액이 있으면 합계(항목명을 못 읽어도 합계를 알 수 있다)
+  const nums = [...new Set([...text.matchAll(R.grouped)].map(m => +m[1].replace(/,/g, "")))].sort((a, b) => a - b);
+  for (let i = nums.length - 1; i >= 0; i--) for (const a of nums) if (a < nums[i] && nums[i] - a !== a && nums.includes(nums[i] - a)) return nums[i];
+  // 합계 줄을 못 읽었어도 부가세가 공급가액의 10%인 두 금액이면 둘을 더한 것이 합계(145,455 + 14,545)
+  for (let i = nums.length - 1; i >= 0; i--) for (const b of nums) if (b < nums[i] && Math.abs(nums[i] - 10 * b) <= 10) return nums[i] + b;
+  return null;
+}
+// 택시 미터기 '요금총액(Total Fare)': 같은 줄 뒤나 아래 두 줄 안의 첫 금액(통행료 줄은 건너뛴다)
+const TOLL = /통\s*행|toll/i;  // OCR이 '통행무'처럼 읽기도 한다
+const NOT_TOTAL = /통\s*행|toll|할\s*증|surcharge/i;
+function fareTotalOf(text) {
+  const lines = text.split("\n");
+  for (let n = 0; n < lines.length; n++) {
+    const m = lines[n].match(/요\s*금\s*[총종]\s*[액역엑]|Total\s*Fa/i); if (!m) continue;
+    for (const l of [lines[n].slice(m.index + m[0].length), lines[n + 1] || ""]) {  // 같은 줄이나 바로 아래 줄만
+      if (l !== lines[n].slice(m.index + m[0].length) && NOT_TOTAL.test(l)) continue;
+      const g = l.match(/(?<![\d,])(\d{1,3}(?:,\d{3})+)/); if (g) return +g[1].replace(/,/g, "");  // '35,8008'('원'을 8로 읽음) → 35,800
+    }
+  }
+  return null;
+}
+// 큰 글씨 요금총액을 못 읽었을 때: 'Total Fare' 줄부터 다음 줄 전까지만 잘라 2배로 키우고 숫자만 다시 읽는다
+const FARE_LABEL = /Total\s*F|요\s*금\s*[총종]\s*[액역엑]/i;
+async function readFareBox(worker, src, data, tolls) {
+  const lines = data?.lines || [], i = lines.findIndex(l => FARE_LABEL.test(l.text || ""));
+  if (i < 0 || !lines[i].bbox) return null;
+  const b = lines[i].bbox, h = Math.max(10, b.y1 - b.y0);
+  // 아래로는 할증·통행료·탑승시간 줄 바로 위까지만(그 줄 글자를 숫자로 잘못 읽지 않게)
+  const stop = lines.slice(i + 1).find(l => l.bbox && /통\s*행|toll|탑\s*승|pick|drop|할\s*증|surcharge|\d{1,2}:\d{2}/i.test(l.text || ""));
+  // 칸 두 곳: 항목명 바로 아래, 항목명 같은 줄의 오른쪽
+  const boxes = [[0, b.y1, src.width, Math.min(src.height, stop ? stop.bbox.y0 : b.y1 + h * 4)], [b.x1, Math.max(0, b.y0 - h * 0.3), src.width, Math.min(src.height, b.y1 + h * 0.3)]];
+  let best = null;
+  await worker.setParameters({ tessedit_char_whitelist: "0123456789," });
+  try {
+    for (const [x0, y0, x1, y1] of boxes) {
+      if (x1 - x0 < 20 || y1 - y0 < 8) continue;
+      const c = document.createElement("canvas"); c.width = Math.round(x1 - x0); c.height = Math.round(y1 - y0);
+      c.getContext("2d").drawImage(src, x0, y0, x1 - x0, y1 - y0, 0, 0, c.width, c.height);
+      for (const k of [2, 3]) {
+        for (const w of (await worker.recognize(scaled(contrast(c), k))).data.words || []) {
+          if ((w.confidence ?? 0) < 70) continue;  // 확실하게 읽은 숫자만
+          const m = (w.text || "").match(/^(\d{1,3}(?:,\d{3})+)\d?,?$|^(\d{4,6})$/); if (!m) continue;
+          const n = +(m[1] || m[2]).replace(/,/g, "");
+          if (n >= 1000 && n <= 500000 && !tolls?.has(n) && (!best || w.confidence > best[1])) best = [n, w.confidence];
+        }
+        if (best) break;
+      }
+      if (best) break;
+    }
+  } finally { await worker.setParameters({ tessedit_char_whitelist: "" }); }
+  return best ? best[0] : null;
+}
+function ruleExtract(text) {
+  text = text.replace(R.spacedComma, ",");
+  const body = text.split("\n").filter(l => !TOLL.test(l)).join("\n");  // 통행료 줄 금액은 합계 후보가 아니다
+  // 날짜를 못 읽으면 POS 바코드 번호 앞의 YYMMDD('*261028HSB000105…')
+  const bar = text.match(/\*(\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])[A-Z]{2,}\d/);
+  const d = { user: "", date: findDate(text) || (bar ? "20" + bar.slice(1, 4).join("") : ""), time: findTime(text), amount: null, currency: "KRW", merchant: "", card_last4: "", card_first4: "", card_company: "", approval_no: "", conf: {} };
+  const amts = [...body.matchAll(R.amount)].map(m => m[1].replace(/,/g, "")).filter(a => /^\d+$/.test(a)).map(Number);
+  // 미터기 '요금총액(Total Fare)': 큰 글씨 총액을 잘못 읽는 경우에 대비해 다른 '…원' 금액과 함께 가장 큰 값(통행료·기타 요금보다 크다)
+  const fares = [...text.matchAll(R.totalFare)].map(m => +m[1].replace(/,/g, ""));
+  const fareTotal = fares.length ? Math.max(...fares, ...[...body.matchAll(R.wonOnly)].map(m => +m[1].replace(/,/g, ""))) : null;
+  const ft = fareTotalOf(text);
+  if (ft) d.amount = ft;  // 요금총액이 읽혔으면 그것(통행료·요금만이 아니라 합계)
+  else if (amts.length) d.amount = addonTotal(text) ?? Math.max(...amts);  // 운행+부가서비스 요금, 아니면 가장 큰 값(합계가 공급가·부가세보다 크다)
+  else if (fareTotal) d.amount = fareTotal;
+  else {
+    const en = [...text.matchAll(R.amountEn)].map(m => parseMoney(m[1], "USD")).filter(p => p && p[0] != null);
+    if (en.length) [d.amount, d.currency] = en.reduce((a, c) => (c[0] > a[0] ? c : a));
+    else if ((d.amount = vatTotal(body)) != null) {}
+    else { const won = [...body.matchAll(R.wonOnly)].map(m => +m[1].replace(/,/g, "")); if (won.length) d.amount = Math.max(...won); }
+  }
+  let m;
+  if ((m = text.match(R.card))) {
+    d.card_last4 = cleanLast4(m[2]);
+    if (/^\d{4}$/.test(m[1])) d.card_first4 = m[1];  // 앞 4자리도 남겨 끝번호를 잘못 읽었을 때 매핑표의 '4289****'로 찾는다
+  } else if ((m = text.match(R.cardLoose) || text.match(R.cardToken))) d.card_last4 = cleanLast4(m[2]);  // 느슨한 모양은 앞 덩어리가 앞번호인지 확실치 않다
+  else if ((m = text.match(R.cardEn))) d.card_last4 = m[1];
+  else { const nick = nickFirst4(text); if (nick) d.card_first4 = nick; else { const s = new Set([...text.matchAll(R.masked)].map(x => x[1])); if (s.size === 1) d.card_last4 = [...s][0]; } }
+  for (const s of text.matchAll(R.signer)) { const name = cleanSigner(s[1]); if (name) { d.signer = name; break; } }
+  if ((m = text.match(R.approval) || text.match(R.approvalSlash))) d.approval_no = m[1];
+  if ((m = text.match(R.merchant) || text.match(R.merchantEn))) d.merchant = m[1].trim();
+  else d.merchant = bizLineMerchant(text);
+  // 업종: 가맹점명으로 못 정하면 숙박 앱 거래내역서·음식점 업태 문구로
+  d.category = categorize(d.merchant) || (/여기어때|야놀자|에어비앤비|airbnb|숙박|체크\s*인|\d\s*박\)/i.test(text) ? "숙박" : /일반\s*음식점|휴게\s*음식점|테[이미]블\s*[:：]|\bTABLE\b|공기\s*밥|소주|맥주|콜라|사이다|펩시|아메리카노|라떼/i.test(text) ? "음식점" : "");
+  if ((m = text.match(/(?:공\s*급\s*가\s*액|(?:부\s*가\s*세\s*|과\s*세\s*)*물\s*품\s*[가기]\s*액)[^\d\n]{0,10}(\d{1,3}(?:,\d{3})+)/))) d.supply = +m[1].replace(/,/g, "");  // 영수증에 찍힌 공급가액
+  for (const [re, name] of KNOWN_FORMATS) if (re.test(text)) { d.merchant = name; break; }
+  d.card_company = CARD_COMPANIES.find(c => text.includes(c)) || (CARD_COMPANIES_EN.find(([k]) => new RegExp(`\\b${k}\\b`).test(text.toUpperCase())) || [])[1] || "";
+  for (const k of ["date", "time", "amount", "merchant", "card_last4", "card_first4", "card_company", "approval_no", "signer"]) d.conf[k] = 0.6;  // 오프라인 결과는 항상 확인 필요
+  return d;
+}
+
+// 사진 보정: 책상 위에서 찍은 감열지 영수증처럼 첫 판독이 부족할 때 쓰는 변형들
+const loadImage = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("이미지를 읽을 수 없습니다")); i.src = src; });
+function canvasOf(src, w = src.naturalWidth || src.width, h = src.naturalHeight || src.height) {
+  const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h));
+  const g = c.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(src, 0, 0, c.width, c.height); return c;
+}
+function paperCrop(c) {  // 밝고 색이 없는 부분(영수증 종이)만 남기고 책상·배경을 잘라낸다
+  const k = Math.min(1, 600 / Math.max(c.width, c.height)), s = canvasOf(c, c.width * k, c.height * k);
+  const { data, width: w, height: h } = s.getContext("2d").getImageData(0, 0, s.width, s.height);
+  const rows = new Array(h).fill(0), cols = new Array(w).fill(0);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = (y * w + x) * 4, mx = Math.max(data[i], data[i + 1], data[i + 2]), mn = Math.min(data[i], data[i + 1], data[i + 2]);
+    if (mx > 150 && (mx ? (mx - mn) / mx * 255 : 0) < 45) { rows[y]++; cols[x]++; }
+  }
+  const span = (arr, total) => { const ok = arr.map(v => v > total * 0.15); return [ok.indexOf(true), ok.lastIndexOf(true)]; };
+  const [y0, y1] = span(rows, w), [x0, x1] = span(cols, h);
+  if (y0 < 0 || x0 < 0 || (x1 - x0) * (y1 - y0) < w * h * 0.1) return c;  // 종이를 못 찾았으면 그대로
+  const pad = 20 / k, sx = Math.max(0, x0 / k - pad), sy = Math.max(0, y0 / k - pad);
+  const sw = Math.min(c.width, x1 / k + pad) - sx, sh = Math.min(c.height, y1 / k + pad) - sy;
+  const out = document.createElement("canvas"); out.width = Math.round(sw); out.height = Math.round(sh);
+  out.getContext("2d").drawImage(c, sx, sy, sw, sh, 0, 0, out.width, out.height); return out;
+}
+function contrast(c) {  // 흑백 + 대비 늘리기(양 끝 2%를 잘라 펼친다)
+  const out = canvasOf(c), g = out.getContext("2d"), img = g.getImageData(0, 0, out.width, out.height), d = img.data, hist = new Array(256).fill(0);
+  for (let i = 0; i < d.length; i += 4) { const v = Math.round(d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114); d[i] = v; hist[v]++; }
+  const n = d.length / 4, cut = n * 0.02; let lo = 0, hi = 255, acc = 0;
+  for (; lo < 255 && (acc += hist[lo]) < cut; lo++); acc = 0;
+  for (; hi > 0 && (acc += hist[hi]) < cut; hi--);
+  const sc = hi > lo ? 255 / (hi - lo) : 1;
+  for (let i = 0; i < d.length; i += 4) { const v = Math.max(0, Math.min(255, (d[i] - lo) * sc)); d[i] = d[i + 1] = d[i + 2] = v; }
+  g.putImageData(img, 0, 0); return out;
+}
+const scaled = (c, k) => canvasOf(c, c.width * k, c.height * k);
+function rotated(c, deg) {
+  const r = deg * Math.PI / 180, w = c.width * Math.abs(Math.cos(r)) + c.height * Math.abs(Math.sin(r)), h = c.width * Math.abs(Math.sin(r)) + c.height * Math.abs(Math.cos(r));
+  const out = document.createElement("canvas"); out.width = Math.round(w); out.height = Math.round(h);
+  const g = out.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h); g.translate(w / 2, h / 2); g.rotate(r); g.drawImage(c, -c.width / 2, -c.height / 2); return out;
+}
+function* ocrVariants(base) {  // 첫 번째로 잘 읽히면 거기서 끝난다. 뒤로 갈수록 보정이 강하다
+  const paper = contrast(paperCrop(base));
+  yield paper;
+  if (Math.max(paper.width, paper.height) < 2400) yield scaled(paper, 2);
+  for (const deg of [2, -2]) yield rotated(paper, deg);
+  yield base;
+}
+const missing = d => !d.date || d.amount == null || !(d.card_last4 || d.card_first4) || !d.merchant;
+function mergeInto(base, extra) {  // 앞선 판독은 그대로 두고 빈 항목만 채운다
+  if (base.supply == null && extra.supply != null) base.supply = extra.supply;
+  for (const f of ["date", "time", "merchant", "card_last4", "card_first4", "card_company", "approval_no", "signer", "category"])
+    if (!base[f] && extra[f]) { base[f] = extra[f]; base.conf[f] = extra.conf[f]; }
+  if (base.amount == null && extra.amount != null) { base.amount = extra.amount; base.currency = extra.currency; base.conf.amount = extra.conf.amount; }
+  return base;
+}
+
+let ocrWorker = null;
+function getOcr() {
+  if (!ocrWorker) {
+    if (!window.Tesseract) return Promise.reject(new Error("OCR 엔진을 불러오지 못했습니다"));
+    const base = new URL("ocr/", document.baseURI).href;  // 페이지와 함께 올린 엔진·한국어 데이터(외부 인터넷 불필요)
+    // 게시 사이트가 .gz 파일을 내주지 않아 언어 데이터는 base64 글자 파일로 올려 두고 여기서 바이트로 되돌린다
+    const lang = async code => {
+      const r = await fetch(base + code + ".traineddata.b64.txt");
+      if (!r.ok) throw new Error("OCR 언어 데이터를 불러오지 못했습니다");
+      const bin = atob((await r.text()).trim()), data = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) data[i] = bin.charCodeAt(i);
+      return { code, data };
+    };
+    status("오프라인 OCR 준비 중… (처음 한 번 약 13MB를 불러옵니다)");
+    ocrWorker = Promise.all([lang("kor"), lang("eng")]).then(langs => Tesseract.createWorker(langs, 1, {
+      workerPath: base + "worker.min.js", corePath: base, workerBlobURL: false, cacheMethod: "none",
+      logger: m => { if (m.status && /load|initializ/.test(m.status)) status(`오프라인 OCR 준비 중… ${Math.round((m.progress || 0) * 100)}%`); },
+    })).catch(e => { ocrWorker = null; throw e; });
+  }
+  return ocrWorker;
+}
+async function ocrExtractOne(it, signal) {
+  let d = null;
+  it.raw = it.text ? [it.text] : [];
+  if (it.text) d = ruleExtract(it.text);  // 텍스트 PDF는 OCR보다 정확한 글자를 그대로 쓴다
+  else {
+    const worker = await getOcr(), votes = new Map(), timeVotes = new Map(), first4Reads = new Set(), tollSeen = new Set(), boxVals = new Set();
+    let meter = false;
+    for (const v of ocrVariants(canvasOf(await loadImage(it.preview)))) {
+      if (signal.aborted) throw { code: "cancelled" };
+      // Tesseract는 항목명과 값 사이를 공백 수십 칸으로 띄워 내놓아 '결제 금액 … 8,000원'을 한 묶음으로 못 본다: 두 칸으로 줄인다
+      const res = (await worker.recognize(v)).data;
+      const text = (res.text || "").replace(R.spacedComma, ",").replace(/[ \t]{3,}/g, "  ");
+      it.raw.push(text);  // 읽은 글자 보기용
+      // 통행료로 읽힌 금액은 모든 판독에서 기억해 두고 합계 후보에서 뺀다('통행'이 깨져 읽힌 판독이 있어도)
+      for (const l of text.split("\n")) if (TOLL.test(l)) for (const g of l.matchAll(/(?<![\d,])(\d{1,3}(?:,\d{3})+)(?![\d,])/g)) tollSeen.add(+g[1].replace(/,/g, ""));
+      if (FARE_LABEL.test(text)) meter = true;
+      const boxFare = fareTotalOf(text) == null ? await readFareBox(worker, v, res, tollSeen).catch(() => null) : null;
+      if (boxFare) boxVals.add(boxFare);
+      if (boxFare) it.raw[it.raw.length - 1] += `\n[요금총액 칸 다시 읽기] ${boxFare.toLocaleString("en-US")}`;
+      // 금액 투표: 사진마다 8↔0 같은 숫자 혼동이 생기므로 모든 줄·모든 판독의 원화 금액을 센다
+      // 항목명(결제요금 등)이 붙은 금액이 있으면 그것들을, 없으면 '…원' 모양 중 가장 큰 값(합계)만 센다.
+      // 요금·통행료·공급가처럼 역할이 다른 금액끼리 표가 갈리지 않게 한다
+      const num = m => +m[1].replace(/,/g, "");
+      const body = text.split("\n").filter(l => !TOLL.test(l)).join("\n");  // 통행료 줄 금액은 후보에서 뺀다
+      const kw = [...body.matchAll(R.amount)].map(num).filter(n => n >= 100);
+      const fares = [...text.matchAll(R.totalFare)].map(num).filter(n => n >= 100);
+      const won = [...body.matchAll(R.wonOnly)].map(num).filter(n => n >= 100);
+      // 항목명까지 제대로 읽힌 줄의 금액이 더 믿을 만하므로 2표, 항목명 없이 읽힌 금액은 1표
+      const vt = vatTotal(text);  // 공급가액 + 부가세 = 합계가 맞아떨어지면 항목명이 붙은 것만큼 믿을 만하다
+      const addon = addonTotal(text);  // 운행 요금 + 부가서비스 요금이 둘 다 읽혔으면 그 합이 결제 총액
+      const ft = fareTotalOf(text);
+      if (boxFare) votes.set(boxFare, (votes.get(boxFare) || 0) + 1);  // 잘라 다시 읽은 값은 한 표만(다른 판독과 맞아야 믿는다)
+      if (ft) votes.set(ft, (votes.get(ft) || 0) + 3);  // 요금총액 줄이 읽혔으면 가장 믿는다
+      else if (addon) votes.set(addon, (votes.get(addon) || 0) + 2);
+      else if (kw.length) for (const n of kw) votes.set(n, (votes.get(n) || 0) + 2);
+      else if (fares.length) { const n = Math.max(...fares, ...won); votes.set(n, (votes.get(n) || 0) + 2); }  // 요금총액(Total Fare)
+      else if (vt) votes.set(vt, (votes.get(vt) || 0) + 2);
+      else if (won.length) { const n = Math.max(...won); votes.set(n, (votes.get(n) || 0) + 1); }
+      else { const lone = [...body.matchAll(R.lone)].map(num).filter(n => n >= 100); if (lone.length) { const n = Math.max(...lone); votes.set(n, (votes.get(n) || 0) + 1); } }
+      // 카드번호 앞부분 후보('4289-0993'): 점 글씨라 판독마다 한두 자리씩 달라 아래에서 매핑표와 견준다
+      for (const c of text.matchAll(/(?<![\d-])(\d{4})-\d{4}(?=[-\s])/g)) first4Reads.add(c[1]);
+      const found = ruleExtract(text);
+      if (found.time) timeVotes.set(found.time, (timeVotes.get(found.time) || 0) + 1);
+      d = d ? mergeInto(d, found) : found;
+      // 핵심 항목이 다 찼고, 금액이 항목명과 함께 읽혔거나 두 번 이상 같게 읽혔으면 더 보정하지 않는다
+      if (!missing(d) && sure(votes)) break;
+    }
+    if (timeVotes.size) d.time = [...timeVotes].sort((a, b) => b[1] - a[1])[0][0];  // 시각도 가장 많이 읽힌 값
+    // 매핑표로 사용자를 못 찾을 때: 판독한 카드 앞 4자리가 매핑표의 앞 4자리 항목('4289****') 하나와 한 자리만 다르면
+    // 그 카드로 본다(4280·4283·1289 → 4289). 앞번호는 신뢰도를 낮춰 확인 필요로 표시한다
+    if (d && !lookupUser(d.card_last4, S.map, d.card_first4)[0]) {
+      if (d.card_first4) first4Reads.add(d.card_first4);
+      const keys = Object.keys(S.map).filter(k => k.startsWith(F)).map(k => k.slice(F.length));
+      const near = new Set([...first4Reads].flatMap(r => keys.filter(k => [...k].filter((ch, i) => ch !== r[i]).length <= 1)));
+      if (near.size === 1) { d.card_first4 = [...near][0]; d.conf.card_first4 = 0.5; }
+    }
+    if (!d || (!d.date && d.amount == null && !d.merchant)) throw { code: "ocr_empty" };
+    it.error = "";
+    if (meter) {  // 택시 미터기 영수증: 통행료는 결제 금액이 아니다. 요금총액을 못 읽었으면 빈 칸으로 둔다
+      for (const t of tollSeen) votes.delete(t);
+      if (!votes.size && tollSeen.has(d.amount)) { d.amount = null; d.conf.amount = 0; }
+    }
+    if (votes.size && d.currency === "KRW") {
+      const ranked = [...votes].sort((a, b) => b[1] - a[1] || b[0] - a[0]);  // 많이 나온 값, 같으면 큰 값
+      d.amount = ranked[0][0];
+      if (ranked[0][1] <= 1 && boxVals.has(d.amount)) {  // 요금총액 칸을 잘라 다시 읽은 값 하나뿐
+        d.conf.amount = 0.3;
+        it.note = "요금총액 숫자가 흐려 따로 다시 읽은 값입니다. 사진을 확대해 금액을 확인하세요.";
+      }
+      if (ranked.length > 1 && ranked[1][1] === ranked[0][1]) {
+        d.conf.amount = 0.3;
+        it.note = `금액이 사진마다 다르게 읽혔습니다: ${ranked.filter(r => r[1] === ranked[0][1]).map(r => money(r[0])).join(" / ")}. 돋보기로 확인하세요.`;
+      }
+    }
+  }
+  it.data = normalize(d, S.map);
+  it.status = "완료"; it.error = it.note || ""; it.note = "";
+}
+const sure = votes => { const c = [...votes.values()].sort((a, b) => b - a); return c.length > 0 && c[0] >= 2 && (c.length === 1 || c[0] > c[1]); };
+// ---------------------------------------------------------------- 미리보기·돋보기·수정
+const FIELDS = ["date", "time", "user", "amount", "merchant", "category", "card_last4", "card_first4"];
+function saveEdit(f) {
+  const it = S.items.find(i => i.id === S.sel); if (!it) return;
+  const d = it.data, v = $("f_" + f).value.trim(), oldUser = d.user;
+  if (f === "amount") { const p = parseMoney(v, d.currency); if (!p) { status("금액을 알아볼 수 없습니다 (예: ₩31,700, $22.00)"); return; } if (p[0] === d.amount && p[1] === d.currency) return; [d.amount, d.currency] = p; }
+  else if (f === "time") { const t = parseTime(v); if (t === null) { status("시각을 알아볼 수 없습니다 (예: 오후 2:32, 14:32)"); return; } if (t === d.time) return; d.time = t; }
+  else if (f === "card_last4") { const c = cleanLast4(v); if (c === d.card_last4) return; d.card_last4 = c; }
+  else if (f === "card_first4") { const c = v.replace(/\D/g, "").slice(0, 4); if (c === d.card_first4) return; d.card_first4 = c; }
+  else if (f === "category") {
+    if (![...VAT_EXCLUDED, "", "기타"].includes(v)) { status("업종은 숙박, 음식점, 기타 중 하나로 쓰세요."); return; }
+    const c = VAT_EXCLUDED.includes(v) ? v : ""; if (c === (d.category || "")) return; d.category = c;
+  }
+  else { if (v === (d[f] || "")) return; d[f] = v; }
+  d.conf[f] = 1;
+  if (f === "user") { d.manualUser = !!v; d.fromMap = false; }
+  if (f === "card_last4" || f === "card_first4") applyMap(d, S.map);  // 카드번호를 고치면 사용자도 다시 찾는다
+  if (f === "amount" || f === "category") { d.supply = null; applyVat(d); }  // 부가세 뺀 금액도 다시 계산
+  if (it.status === "대기" || it.status === "오류") { it.status = "완료"; it.error = ""; applyMap(d, S.map); }
+  // 사용자를 고치면 그 카드번호를 매핑표에 저장할지 묻는다
+  const key = d.card_last4 || (d.card_first4 ? F + d.card_first4 : "");
+  const ask = f === "user" && d.user && d.user !== oldUser && key && S.map[key] !== d.user;
+  select(it.id);  // 화면을 새로 그린다(질문 막대도 닫힌다)
+  if (ask) {
+    $("askText").textContent = `${d.card_last4 ? "카드 끝번호 " + d.card_last4 : "카드 앞번호 " + d.card_first4 + "****"} → ${d.user} 를 매핑표에 저장할까요?`;
+    $("askMap").dataset.key = key; $("askMap").dataset.name = d.user; $("askMap").hidden = false;
+  }
+}
+for (const f of FIELDS) {
+  const el = $("f_" + f);
+  el.addEventListener("change", () => saveEdit(f));
+  el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveEdit(f); } });
+}
+$("askYes").onclick = async () => {
+  const { key, name } = $("askMap").dataset;
+  S.map[key] = name;
+  for (const it of S.items) if (it.status === "완료") applyMap(it.data, S.map);
+  $("askMap").hidden = true; render();
+  const why = await saveStore();
+  status(`매핑표에 넣었습니다: ${keyLabel(key)} → ${name}` + (why ? ` (${why})` : ""));
+};
+$("askNo").onclick = () => { $("askMap").hidden = true; };
+// 저장. 성공하면 "", 실패하면 화면에 보여줄 이유. 계정 저장소가 실패하면 이 브라우저에 대신 저장한다
+async function saveStore() {
+  const body = { map: Object.entries(S.map).map(([card, name]) => ({ card, name })), template: S.template, engine: S.engine, keepDates: S.keepDates };
+  try { await store?.save(body); return ""; }
+  catch (e) {
+    const code = e?.code || e?.message || "알 수 없는 오류";
+    try { localStorage.setItem("receipt-settings", JSON.stringify(body)); } catch (_) { return `저장하지 못했습니다 (${code}). 이 창을 닫으면 사라집니다.`; }
+    store = browserStore;
+    return `계정에 저장하지 못해(${code}) 이 브라우저에 저장했습니다.`;
+  }
+}
+const browserStore = {
+  load: async () => { try { return JSON.parse(localStorage.getItem("receipt-settings") || "null"); } catch (_) { return null; } },
+  save: async data => { localStorage.setItem("receipt-settings", JSON.stringify(data)); },
+  kind: "이 브라우저",
+};
+// 저장 형식: map은 [{card, name}] (예전 [[card, name]] 형식도 읽는다)
+function readMap(list) {
+  const out = {};
+  for (const e of list || []) {
+    const [k, v] = Array.isArray(e) ? e : [e?.card, e?.name];
+    const key = k && (String(k).startsWith(F) ? String(k) : mapKey(String(k)));
+    if (key && v) out[key] = String(v);
+  }
+  return out;
+}
+$("btnMapSave").onclick = async () => {
+  const map = {}, bad = [];
+  for (const line of $("mapText").value.split("\n")) { const p = parseMapLine(line); if (p) map[p[0]] = p[1]; else if (line.trim()) bad.push(line.trim()); }
+  S.map = map;
+  // 저장 결과와 상관없이 지금 목록에는 바로 적용한다
+  for (const it of S.items) if (it.status === "완료") applyMap(it.data, map);
+  render(); if (S.sel) select(S.sel);
+  const why = await saveStore();
+  $("mapNote").textContent = `${Object.keys(map).length}줄을 적용했습니다. ` + (why || `저장 위치: ${store?.kind || "-"}`)
+    + (bad.length ? ` · 알아볼 수 없어 뺀 줄: ${bad.slice(0, 3).join(" / ")}` : "");
+};
+$("keepDates").addEventListener("change", async () => { S.keepDates = $("keepDates").checked; await saveStore(); });
+$("tmpl").addEventListener("change", async () => { S.template = $("tmpl").value.trim() || DEFAULT_TEMPLATE; await saveStore(); render(); });
+// ---------------------------------------------------------------- 요약·ZIP
+function stamp() { const d = new Date(), p = n => String(n).padStart(2, "0"); return { day: `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`, hm: `${p(d.getHours())}${p(d.getMinutes())}`, full: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}` }; }
+// 메모장에서 한글·전각 문자는 두 칸. 글자 범위를 숫자로 비교해 파일 인코딩과 상관없이 동작하게 한다
+const WIDE = [[0x1100, 0x115f], [0x2e80, 0xa4cf], [0xac00, 0xd7a3], [0xf900, 0xfaff], [0xff00, 0xff60], [0xffe0, 0xffe6]];
+const width = s => [...s].reduce((w, c) => { const cp = c.codePointAt(0); return w + (WIDE.some(([a, b]) => cp >= a && cp <= b) ? 2 : 1); }, 0);
+const pad = (s, w, right) => { const g = " ".repeat(Math.max(w - width(s), 0)); return right ? g + s : s + g; };
+function byCurrency(list) {
+  const sums = {};
+  for (const i of list) if (i.data.amount != null) sums[i.data.currency || "KRW"] = (sums[i.data.currency || "KRW"] || 0) + shown(i.data);
+  const keys = Object.keys(sums).sort((a, b) => (a !== "KRW") - (b !== "KRW") || a.localeCompare(b));
+  return keys.map(k => money(sums[k], k)).join(" + ") || UNKNOWN;
+}
+function summaryText(list) {
+  const rows = [...list].sort((a, b) => (a.data.date || "9").localeCompare(b.data.date || "9"));
+  const missing = rows.filter(i => i.data.amount == null).length;
+  const users = {};
+  rows.forEach(i => (users[i.data.user || UNKNOWN] ||= []).push(i));
+  const lines = ["영수증 요약", `작성: ${stamp().full}`, `전체: ${rows.length}건 · 합계 ${byCurrency(rows)}` + (missing ? ` (금액 미확인 ${missing}건 제외)` : "")];
+  if (new Set(rows.filter(i => i.data.amount != null).map(i => i.data.currency)).size > 1) lines.push("※ 통화가 다른 금액은 서로 더하지 않았습니다.");
+  const vatOut = rows.filter(i => i.data.supply != null).length;
+  if (vatOut) lines.push(`※ 숙박·음식점 ${vatOut}건(*)은 부가세를 뺀 금액입니다. 결제 금액은 엑셀 요약의 '결제금액' 칸에 있습니다.`);
+  lines.push("", "[사용자별 합계]");
+  const uw = Math.max(6, ...Object.keys(users).map(width)) + 2;
+  for (const [u, its] of Object.entries(users)) lines.push(`  ${pad(u, uw)}${pad(its.length + "건", 6, true)}  ${byCurrency(its)}`);
+  lines.push("", "[영수증 목록]");
+  const head = ["결제일", "사용자", "가맹점", "금액", "파일명"];
+  const tab = rows.map(i => [i.data.date?.length === 8 ? `${i.data.date.slice(0, 4)}-${i.data.date.slice(4, 6)}-${i.data.date.slice(6)}` : UNKNOWN, i.data.user || UNKNOWN, i.data.merchant || UNKNOWN, (money(shown(i.data), i.data.currency) + (i.data.supply != null ? "*" : "")) || UNKNOWN, i.newName]);
+  const w = [0, 1, 2, 3].map(c => Math.max(...[head, ...tab].map(r => width(r[c]))));
+  for (const r of [head, ...tab]) {
+    lines.push("  " + [0, 1, 2, 3].map(c => pad(r[c], w[c], c === 3)).join("  ") + "  " + r[4]);
+    if (r === head) lines.push("  " + "-".repeat(w.reduce((a, b) => a + b, 0) + 14));
+  }
+  return lines.join("\r\n") + "\r\n";
+}
+function xlsxFmt(cur) { const n = ZERO.has(cur) ? "#,##0" : "#,##0.00"; const s = SYMBOLS[cur]; return s ? `"${s}"${n};-"${s}"${n}` : `${n}" ${cur}"`; }
+function summaryXlsx(list) {
+  const head = ["새 파일명", "원본 파일", "결제일", "시각", "사용자", "가맹점", "업종", "금액(숙박·음식점은 부가세 제외)", "결제금액", "통화", "카드사", "카드끝번호", "카드앞번호", "승인번호"];
+  const ws = XLSX.utils.aoa_to_sheet([head, ...list.map(i => { const d = i.data; return [i.newName, i.file.name, d.date, fmtTime(d.time), d.user, d.merchant, d.category || "기타", shown(d), d.amount, d.currency, d.card_company, d.card_last4, d.card_first4, d.approval_no]; })]);
+  list.forEach((i, r) => { for (const col of [7, 8]) { const c = ws[XLSX.utils.encode_cell({ r: r + 1, c: col })]; if (c && typeof c.v === "number") c.z = xlsxFmt(i.data.currency || "KRW"); } });
+  ws["!cols"] = [{ wch: 46 }, { wch: 24 }, { wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 16 }, { wch: 6 }, { wch: 14 }, { wch: 12 }, { wch: 6 }, { wch: 8 }, { wch: 9 }, { wch: 9 }, { wch: 10 }];
+  const tot = {};
+  for (const i of list) { const k = (i.data.user || UNKNOWN) + "\u0000" + (i.data.currency || "KRW"); (tot[k] ||= [0, 0])[0]++; tot[k][1] += shown(i.data) || 0; }
+  const rows2 = Object.entries(tot).sort().map(([k, [n, s]]) => { const [u, c] = k.split("\u0000"); return [u, c, n, s]; });
+  const ws2 = XLSX.utils.aoa_to_sheet([["사용자", "통화", "건수", "합계"], ...rows2]);
+  rows2.forEach((r, i) => { const c = ws2[XLSX.utils.encode_cell({ r: i + 1, c: 3 })]; if (c) c.z = xlsxFmt(r[1]); });
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, "영수증"); XLSX.utils.book_append_sheet(wb, ws2, "사용자별 합계");
+  return XLSX.write(wb, { type: "array", bookType: "xlsx" });
+}
+$("btnZip").onclick = async () => {
+  const list = S.items.filter(i => i.status === "완료");
+  if (!list.length || !downloads) return;
+  const t = stamp(), folder = `${t.day}-${t.hm}-변환완료`;
+  status("ZIP 만드는 중…");
+  try {
+    const zip = new JSZip(), dir = zip.folder(folder);
+    // ZIP은 날짜를 세계 표준시로 적어 한국에서 풀면 9시간 이르게 보이므로 현지 시각으로 맞춰 넣는다
+    const zipDate = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000), now = new Date();
+    // 수정한 날짜: 옵션을 켜면 원본 파일 것, 끄면 변환한 시각
+    for (const i of list) dir.file(i.newName, i.file, { date: zipDate(S.keepDates && i.file.lastModified ? new Date(i.file.lastModified) : now) });
+    dir.file(`영수증_요약_${t.day}_${t.hm}.txt`, String.fromCharCode(0xfeff) + summaryText(list));
+    dir.file(`영수증_요약_${t.day}.xlsx`, summaryXlsx(list));
+    const blob = await zip.generateAsync({ type: "blob" });
+    await downloads.save({ filename: folder + ".zip", data: blob });
+    status(`저장했습니다: <b>${esc(folder)}.zip</b> (영수증 ${list.length}건 + 메모장·엑셀 요약)`, true);
+  } catch (e) {
+    const msg = { declined: "저장을 취소했습니다.", rate_limited: "저장 창이 이미 열려 있습니다. 잠시 뒤 다시 누르세요.", too_large: "파일이 너무 큽니다. 영수증을 나눠서 저장하세요." }[e?.code];
+    status(msg || "저장하지 못했습니다. 이 화면에서는 파일 저장을 쓸 수 없을 수 있습니다.");
+  }
+};
+function status(msg, html) { const el = $("status"); if (html) el.innerHTML = msg; else el.textContent = msg; }
+
+// ---------------------------------------------------------------- 모바일 화면
+const EXAMPLES = [
+  { src: "2574.png", date: "20260910", time: "1501", user: "김민배", amount: "₩31,700", merchant: "한국철도공사", card: "845*", name: "20260910_김민배_₩31,700_한국철도공사.png" },
+  { src: "2578.jpg", date: "20260922", time: "1622", user: "김민배", amount: "₩27,900", merchant: "카카오택시", card: "4289-****", name: "20260922_김민배_₩27,900_카카오택시.jpg" },
+  { src: "Receipt-2508.pdf", date: "20260904", time: "", user: "김민배", amount: "$22.00", merchant: "Anthropic", card: "8452", name: "20260904_김민배_$22.00_Anthropic.pdf" },
+];
+const fmtDate = s => (/^\d{8}$/.test(s || "") ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6)}` : "");
+const mark = (it, f, text) => (it.status === "완료" && CHECK.includes(f) && conf(it.data, f) < LOW ? `<span class="wm">⚠</span> ${esc(text || UNKNOWN)}` : esc(text));
+function cardHtml(it) {
+  const d = it.data, empty = it.status === "완료" && CHECK.some(f => !(f === "amount" ? d.amount != null : d[f]));
+  const cls = it.status === "오류" || empty ? "fail" : needsCheck(it) ? "warn" : it.status === "완료" ? "ok" : "";
+  const pill = { "완료": "done", "추출중": "busy", "오류": "err" }[it.status] || "";
+  const card = d.card_last4 || (d.card_first4 ? d.card_first4 + "-****" : "");
+  const r2 = it.status === "완료"
+    ? [mark(it, "date", fmtDate(d.date)), mark(it, "user", d.user), esc(card)].filter(Boolean).join(" · ")
+    : esc(it.file.name);
+  const amt = it.status === "완료" ? mark(it, "amount", money(shown(d), d.currency) + (d.supply != null ? " *" : "")) : "";
+  return `<button class="rc ${cls}" data-id="${it.id}">
+    <span class="th">${it.thumb ? `<img src="${esc(it.thumb)}" alt="">` : esc(extOf(it.file).slice(1).toUpperCase())}</span>
+    <span><span class="r1"><b><span class="pill ${pill}">${esc(it.status)}</span>${it.status === "완료" ? mark(it, "merchant", d.merchant) : ""}</b><span class="amt">${amt}</span></span>
+    <span class="r2">${r2}</span>
+    <span class="fn">${esc(it.status === "오류" ? it.error : it.newName)}</span></span></button>`;
+}
+function render() {
+  assignNames();
+  const done = S.items.filter(i => i.status === "완료");
+  if (!S.items.length) {
+    $("counts").innerHTML = `<strong>예시</strong><span>영수증을 넣으면 이 자리에 나옵니다</span>`;
+    $("list").innerHTML = EXAMPLES.map(e => `<div class="rc example ok"><span class="th">${esc(e.src.split(".").pop().toUpperCase())}</span>
+      <span><span class="r1"><b>${esc(e.merchant)}</b><span class="amt">${esc(e.amount)}</span></span>
+      <span class="r2">${[fmtDate(e.date), e.user, e.card].filter(Boolean).map(esc).join(" · ")}</span>
+      <span class="fn">${esc(e.name)}</span></span></div>`).join("");
+  } else {
+    const check = S.items.filter(needsCheck).length;
+    $("counts").innerHTML = `<strong>${S.items.length}건</strong><span>완료 ${done.length} · 확인 필요 ${check}</span>` + (done.length ? `<span class="total">${esc(byCurrency(done))}</span>` : "");
+    $("list").innerHTML = S.items.map(cardHtml).join("");
+  }
+  $("btnExtract").classList.toggle("busy", S.running);
+  $("btnExtract").textContent = S.running ? "추출 중…" : "추출 시작";
+  $("btnExtract").hidden = S.running;
+  $("btnStop").hidden = !S.running;
+  $("btnExtract").disabled = S.running || (S.engine === "ai" && !sample) || !S.items.some(i => i.status === "대기" || i.status === "오류");
+  $("btnZip").disabled = S.running || !done.length || !downloads;
+  $("btnSum").disabled = !done.length;
+}
+$("list").addEventListener("click", e => {
+  const b = e.target.closest("button.rc");
+  if (b) { select(+b.dataset.id); openSheet("ed"); }
+});
+$("fileCam").addEventListener("change", e => { addFiles([...e.target.files]); e.target.value = ""; });
+$("fileDoc").addEventListener("change", e => { addFiles([...e.target.files]); e.target.value = ""; });
+
+// 아래에서 올라오는 창
+let lastFocus = null;
+function openSheet(id) {
+  if ($("scrim").hidden) lastFocus = document.activeElement;
+  for (const s of document.querySelectorAll(".sheet")) s.hidden = s.id !== id;
+  $("scrim").hidden = false; document.body.classList.add("lock");
+  $(id).querySelector(".sh button:last-of-type")?.focus({ preventScroll: true });
+}
+function closeSheets() {
+  for (const s of document.querySelectorAll(".sheet")) s.hidden = true;
+  $("scrim").hidden = true; $("askClear").hidden = true; document.body.classList.remove("lock");
+  lastFocus?.focus?.({ preventScroll: true });
+}
+$("scrim").onclick = closeSheets;
+$("edClose").onclick = closeSheets;
+for (const b of document.querySelectorAll("[data-close]")) b.onclick = closeSheets;
+document.addEventListener("keydown", e => { if (e.key === "Escape") { if (!$("vw").hidden) closeViewer(); else closeSheets(); } });
+
+// 영수증 한 건 보기·수정
+function select(id) {
+  S.sel = id; const it = S.items.find(i => i.id === id);
+  $("askMap").hidden = true;
+  if (!it) return;
+  render();
+  const n = S.items.indexOf(it);
+  $("edPos").textContent = `${n + 1} / ${S.items.length}`;
+  $("edPrev").disabled = n === 0; $("edNext").disabled = n === S.items.length - 1;
+  $("edSrc").textContent = "원본: " + it.file.name;
+  const img = $("pvImg");
+  if (it.preview) { img.src = it.preview; img.hidden = false; $("pvEmpty").hidden = true; $("pvNote").hidden = false; }
+  else { img.hidden = true; $("pvEmpty").hidden = false; $("pvEmpty").textContent = it.status === "오류" ? "미리보기를 열 수 없습니다." : "여는 중…"; $("pvNote").hidden = true; }
+  const d = it.data;
+  for (const f of FIELDS) {
+    const v = f === "amount" ? money(d.amount, d.currency) : f === "time" ? (fmtTime(d.time) || d.time || "") : f === "category" ? (it.status === "완료" ? d.category || "기타" : "") : (d[f] || "");
+    $("f_" + f).value = v;
+    const c = conf(d, f), el = $("c_" + f);
+    el.textContent = it.status === "완료" ? (v ? Math.round(c * 100) + "%" : "없음") : "";
+    el.className = "conf " + (c < LOW ? "low" : "hi");
+  }
+  $("edNew").hidden = !it.newName; $("edNew").textContent = it.newName + (it.data.supply != null ? "  (숙박·음식점: 부가세 제외 금액)" : "");
+  $("itemErr").hidden = !it.error; $("itemErr").textContent = it.error;
+  $("rawBox").hidden = !it.raw?.length; $("rawNote").textContent = "";
+  $("rawText").textContent = (it.raw || []).map((t, i) => `[판독 ${i + 1}]\n${t.trim()}`).join("\n\n");
+}
+$("rawCopy").onclick = () => {
+  navigator.clipboard.writeText($("rawText").textContent).then(() => { $("rawNote").textContent = "복사했습니다."; }, () => {
+    const r = document.createRange(); r.selectNodeContents($("rawText")); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    $("rawNote").textContent = "글자를 선택해 두었습니다. 길게 눌러 복사하세요.";
+  });
+};
+const step = k => { const n = S.items.findIndex(i => i.id === S.sel) + k; if (S.items[n]) select(S.items[n].id); };
+$("edPrev").onclick = () => step(-1);
+$("edNext").onclick = () => step(1);
+// 수정 창에서 좌우로 밀면 이전·다음 영수증
+let sx = null;
+$("pv").addEventListener("touchstart", e => { sx = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+$("pv").addEventListener("touchend", e => {
+  if (!sx) return; const t = e.changedTouches[0], dx = t.clientX - sx[0], dy = t.clientY - sx[1]; sx = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { swiped = true; step(dx < 0 ? 1 : -1); }
+});
+let swiped = false;
+$("edRedo").onclick = () => {
+  const it = S.items.find(i => i.id === S.sel); if (!it || S.running) return;
+  if (it.status === "완료") it.status = "대기";
+  closeSheets(); runExtract();
+};
+$("edDel").onclick = () => {
+  const n = S.items.findIndex(i => i.id === S.sel); if (n < 0) return;
+  const [it] = S.items.splice(n, 1);
+  if (it.status === "추출중") S.ctl?.abort();
+  if (it.preview?.startsWith("blob:")) URL.revokeObjectURL(it.preview);
+  S.sel = null; closeSheets(); render(); status(`목록에서 뺐습니다: ${it.file.name}`);
+};
+
+// 크게 보기: 맞춤 / 2·3·4배, 사진을 두 번 누르면 그 자리를 확대
+let vz = 1;
+function setZoom(z, at) {
+  const sc = $("vwSc"), img = $("vwImg");
+  const rx = at ? (at.x + sc.scrollLeft) / sc.scrollWidth : 0.5, ry = at ? (at.y + sc.scrollTop) / sc.scrollHeight : 0;
+  vz = z;
+  const W = sc.clientWidth, H = sc.clientHeight, k = Math.min(W / img.naturalWidth, H / img.naturalHeight) || 1;
+  img.style.width = Math.round(img.naturalWidth * k * z) + "px";
+  img.style.marginTop = z === 1 ? Math.max(0, (H - img.naturalHeight * k) / 2) + "px" : "0";
+  sc.scrollLeft = rx * sc.scrollWidth - (at ? at.x : W / 2);
+  sc.scrollTop = ry * sc.scrollHeight - (at ? at.y : 0);
+  for (const b of $("vwCtl").querySelectorAll("[data-z]")) b.classList.toggle("on", +b.dataset.z === z);
+}
+function openViewer() {
+  if (swiped) { swiped = false; return; }
+  const src = $("pvImg").src; if (!src || $("pvImg").hidden) return;
+  $("vw").hidden = false; const img = $("vwImg");
+  const go = () => setZoom(1);
+  if (img.src !== src) { img.onload = go; img.src = src; } else go();
+}
+function closeViewer() { $("vw").hidden = true; }
+$("pvImg").onclick = openViewer;
+$("vwClose").onclick = closeViewer;
+for (const b of $("vwCtl").querySelectorAll("[data-z]")) b.onclick = () => setZoom(+b.dataset.z);
+let lastTap = 0;
+$("vwImg").addEventListener("click", e => {
+  const now = Date.now(), r = $("vwSc").getBoundingClientRect();
+  if (now - lastTap < 350) setZoom(vz === 1 ? 2.5 : 1, { x: e.clientX - r.left, y: e.clientY - r.top });
+  lastTap = now;
+});
+addEventListener("resize", () => { if (!$("vw").hidden) setZoom(vz); });
+
+// 메뉴
+$("btnMore").onclick = () => openSheet("more");
+$("btnMap").onclick = () => {
+  $("mapText").value = Object.entries(S.map).sort().map(([k, v]) => `${keyLabel(k)},${v}`).join("\n");
+  $("mapNote").textContent = store ? `저장 위치: ${store.kind}` : "";
+  openSheet("mapSheet");
+};
+$("btnSum").onclick = () => {
+  $("sumText").textContent = summaryText(S.items.filter(i => i.status === "완료")); $("copyNote").textContent = "";
+  openSheet("sumSheet");
+};
+$("btnCopy").onclick = () => {
+  navigator.clipboard.writeText($("sumText").textContent).then(() => { $("copyNote").textContent = "복사했습니다."; }, () => {
+    const r = document.createRange(); r.selectNodeContents($("sumText")); const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    $("copyNote").textContent = "복사할 수 없어 글자를 선택해 두었습니다. 길게 눌러 복사하세요.";
+  });
+};
+$("btnClear").onclick = () => { $("askClear").hidden = false; };
+$("clearNo").onclick = () => { $("askClear").hidden = true; };
+$("clearYes").onclick = () => {
+  S.ctl?.abort();
+  S.items.forEach(i => { if (i.preview?.startsWith("blob:")) URL.revokeObjectURL(i.preview); });
+  S.items = []; S.sel = null; closeSheets(); status("목록을 비웠습니다."); render();
+};
+
+// 설정 불러오기 (PC 웹 버전과 같은 형식, 이 페이지의 계정 저장소)
+async function initStore() {
+  try {
+    const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+    const id = user ? await user.id() : null;
+    if (db && id) {
+      const ref = db.doc(`data/users/${id}/settings`);
+      store = { load: async () => (await ref.get()).data() || null, save: data => ref.set(data), kind: "계정" };
+    }
+  } catch (_) { store = null; }
+  if (!store) store = browserStore;
+  let data = null;
+  try { data = await store.load(); } catch (_) {}
+  if (!data && store !== browserStore) data = await browserStore.load();
+  if (data) { S.map = readMap(data.map); if (data.template) S.template = data.template; S.keepDates = data.keepDates === true; }
+  $("keepDates").checked = S.keepDates;
+  $("tmpl").value = S.template;
+  for (const it of S.items) if (it.status === "완료") applyMap(it.data, S.map);
+  render();
+}
+
+// ---------------------------------------------------------------- 시작
+$("tmpl").value = S.template;
+render();
+(async () => {
+  if (!window.claude?.use) { status("claude.ai에서 열어야 ZIP 저장과 매핑표 저장을 쓸 수 있습니다."); return; }
+  downloads = await claude.use("downloads");
+  render();
+  await initStore();
+})();
+}
+</script>

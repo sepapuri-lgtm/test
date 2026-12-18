@@ -103,3 +103,7 @@ ReceiptRenamer.exe undo
 - 카드번호는 끝 4자리(필요하면 앞 4자리)만 저장합니다.
 - 설정·API 키·매핑표·변경 기록은 이 PC의 `%APPDATA%\receipt_renamer`에만 저장합니다.
 - AI 추출을 쓸 때만 영수증이 Claude API로 전송되며, 처음 한 번 동의를 받습니다.
+
+## 모바일 버전
+
+휴대폰 전용 웹 페이지는 [`mobile/`](mobile/README.md)에 있습니다. claude.ai에서 https://claude.ai/artifact/AQZEsu6MJzaXLLQsiF1KUU 로 엽니다.

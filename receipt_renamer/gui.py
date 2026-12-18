@@ -14,7 +14,7 @@ from .config import (DEFAULT_TEMPLATE, get_api_key, load_mapping, load_settings,
                      parse_mapping_text, save_mapping, save_settings, upsert_mapping)
 from .extractor import BatchRunner, choose_engine, finish
 from .models import CATEGORIES, ReceiptItem
-from .naming import (TEMPLATE_VARS, format_amount, format_time_display, parse_amount_input,
+from .naming import (TEMPLATE_VARS, format_amount, parse_amount_input,
                      parse_time_input)
 from .normalize import vat_excluded
 from .output import (OutputError, OutputSession, apply, default_base, preview_names, undo_last,
@@ -36,15 +36,14 @@ ORANGE = "#FFC58A"
 TEXT = "#3A2230"
 
 COLUMNS = [
-    ("status", "상태", 70), ("orig", "원본", 170), ("date", "결제일", 110), ("time", "시각", 90),
-    ("user", "사용자", 70), ("amount", "금액", 160), ("merchant", "가맹점", 150), ("card", "카드끝번호", 85),
-    ("new", "새 파일명", 330),
+    ("status", "상태", 70), ("orig", "원본", 170), ("date", "결제일", 110),
+    ("user", "사용자", 80), ("amount", "금액", 170), ("merchant", "가맹점", 170), ("card", "카드끝번호", 85),
+    ("new", "새 파일명", 360),
 ]
 
 FORM_FIELDS = [
-    ("user", "사용자"), ("date", "결제일 (YYYYMMDD)"), ("time", "시각"), ("amount", "금액"),
-    ("merchant", "가맹점"), ("card_last4", "카드 끝번호"), ("category", "업종"), ("card_company", "카드사"),
-    ("approval_no", "승인번호"),
+    ("user", "사용자"), ("date", "결제일 (YYYYMMDD)"), ("amount", "금액"),
+    ("merchant", "가맹점"), ("card_last4", "카드 끝번호"), ("category", "업종"),
 ]
 
 
@@ -301,7 +300,7 @@ class App:
             from .normalize import net_amount
             amt = format_amount(net_amount(d), d.currency) + " (VAT제외)"
         date = f"{d.date[:4]}-{d.date[4:6]}-{d.date[6:]}" if len(d.date) == 8 else d.date
-        return (it.status, it.display_name, w("date", date), w("time", format_time_display(d.time)),
+        return (it.status, it.display_name, w("date", date),
                 w("user", d.user), w("amount", amt), w("merchant", d.merchant), w("card_last4", d.card_last4),
                 it.new_name if it.status in ("완료", "적용됨") else "")
 
@@ -376,10 +375,9 @@ class App:
     def _fill_form(self, it):
         d = it.data
         vals = {
-            "user": d.user, "date": d.date, "time": format_time_display(d.time),
+            "user": d.user, "date": d.date,
             "amount": format_amount(d.amount, d.currency) if d.amount is not None else "",
             "merchant": d.merchant, "card_last4": d.card_last4, "category": d.category,
-            "card_company": d.card_company, "approval_no": d.approval_no,
         }
         low = set(it.low_conf_fields())
         for k, v in vals.items():

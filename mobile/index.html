@@ -199,6 +199,7 @@ pre#sumText { margin: 0; white-space: pre; overflow-x: auto; font: 12px/1.5 var(
   <label class="check" for="keepDates"><input type="checkbox" id="keepDates"> ZIP 안 파일에 원본 날짜 유지</label>
   <div class="menu">
     <button id="btnMap">사용자 매핑표</button>
+    <button id="btnEach" disabled>사진 한 장씩 저장 (새 이름)</button>
     <button id="btnSum" disabled>요약 보기</button>
     <button id="btnClear">목록 비우기</button>
   </div>
@@ -1069,8 +1070,7 @@ $("btnZip").onclick = async () => {
     await downloads.save({ filename: folder + ".zip", data: blob });
     status(`저장했습니다: <b>${esc(folder)}.zip</b> (영수증 ${list.length}건 + 메모장·엑셀 요약)`, true);
   } catch (e) {
-    const msg = { declined: "저장을 취소했습니다.", rate_limited: "저장 창이 이미 열려 있습니다. 잠시 뒤 다시 누르세요.", too_large: "파일이 너무 큽니다. 영수증을 나눠서 저장하세요." }[e?.code];
-    status(msg || "저장하지 못했습니다. 이 화면에서는 파일 저장을 쓸 수 없을 수 있습니다.");
+    status(saveErr(e, "zip"));
   }
 };
 function status(msg, html) { const el = $("status"); if (html) el.innerHTML = msg; else el.textContent = msg; }
@@ -1119,7 +1119,42 @@ function render() {
   $("btnExtract").disabled = S.running || (S.engine === "ai" && !sample) || !S.items.some(i => i.status === "대기" || i.status === "오류");
   $("btnZip").disabled = S.running || !done.length || !downloads;
   $("btnSum").disabled = !done.length;
+  $("btnEach").disabled = S.running || !done.length || !downloads;
 }
+// 저장 오류 안내. 휴대폰 앱 화면은 ZIP·PDF 저장을 막아 두기도 한다(사진·글 파일은 된다)
+function saveErr(e, kind) {
+  const c = e?.code;
+  if (c === "declined") return "저장을 취소했습니다.";
+  if (c === "rate_limited") return "저장 창이 이미 열려 있습니다. 잠시 뒤 다시 누르세요.";
+  if (c === "too_large") return "파일이 너무 큽니다. 영수증을 나눠서 저장하세요.";
+  if (c === "rejected_extension" || c === "extension_not_enabled") return kind === "zip"
+    ? "이 화면에서는 ZIP 파일을 저장할 수 없습니다. [⋯] → [사진 한 장씩 저장]을 쓰세요. 휴대폰 브라우저(Chrome·Safari)에서 claude.ai에 로그인해 열면 ZIP으로 저장될 수 있습니다."
+    : "이 화면에서는 이 형식의 파일을 저장할 수 없습니다.";
+  if (c === "host_unavailable") return "이 앱에서는 파일을 저장할 수 없습니다. 휴대폰 브라우저(Chrome·Safari)나 컴퓨터에서 이 페이지를 열어 저장하세요.";
+  return "저장하지 못했습니다" + (c ? ` (${c})` : "") + ". 휴대폰 브라우저에서 열어 다시 시도해 보세요.";
+}
+// 이름을 바꾼 사진을 한 장씩 저장(장마다 저장 확인 창이 뜬다)
+$("btnEach").onclick = async () => {
+  const list = S.items.filter(i => i.status === "완료");
+  if (!list.length || !downloads) return;
+  closeSheets();
+  let saved = 0, skipped = 0, stop = "";
+  for (const [k, i] of list.entries()) {
+    status(`사진 저장 중… <b>${k + 1}/${list.length}</b> ${esc(i.newName)}`, true);
+    for (let tries = 0; tries < 3; tries++) {
+      try { await downloads.save({ filename: i.newName, data: i.file }); saved++; break; }
+      catch (e) {
+        const c = e?.code;
+        if (c === "rate_limited") { await new Promise(r => setTimeout(r, 1500)); continue; }
+        if (c === "declined") { skipped++; break; }
+        if (c === "rejected_extension" || c === "extension_not_enabled") { skipped++; break; }  // PDF 등 이 화면에서 못 저장하는 형식
+        stop = saveErr(e); break;
+      }
+    }
+    if (stop) break;
+  }
+  status(stop || `저장했습니다: ${saved}건` + (skipped ? ` · 건너뛴 ${skipped}건(취소했거나 이 화면에서 저장할 수 없는 형식)` : ""));
+};
 $("list").addEventListener("click", e => {
   const b = e.target.closest("button.rc");
   if (b) { select(+b.dataset.id); openSheet("ed"); }

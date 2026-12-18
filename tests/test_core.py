@@ -162,10 +162,31 @@ def test_user_priority():
     it.manual.add("user")
     resolve_user(it, m)
     assert it.data.user == "홍길동"
-    d = ReceiptData(user="Acme's Organization")
+    d = ReceiptData(user="Acme's Organization", card_last4="1111")
     it = item_with(d)
     resolve_user(it, [])
     assert it.data.user == ""
+    # 카드번호를 못 읽은 영수증 → 함영인
+    d = ReceiptData(user="")
+    it = item_with(d)
+    resolve_user(it, m)
+    assert it.data.user == "함영인" and it.data.user_source == "nocard"
+    # 카드번호는 읽었지만 매핑표에 없으면 비움
+    d = ReceiptData(user="", card_last4="9999")
+    it = item_with(d)
+    resolve_user(it, m)
+    assert it.data.user == ""
+
+
+@pytest.mark.parametrize("text,amount", [
+    ("요금(Fare) 15,800원\n통행료(Toll) 2,500원\n요금총액(Total Fare):\n18,300원", 18300),
+    ("요금총액(Total Fare):\n35,8008\n* 시외할증 포함\n통행료(Toll) : 1,000원", 35800),  # '원'을 8로 읽음
+    ("요금총액 35,800원\n통행무(Toll) : 1,000원", 35800),                                # '통행료'를 잘못 읽음
+    ("oaz=oq(Total Fare):\n* 시외할증 포함\n통행무(|0||9) : 1,000%\n10:13 - 15:00 / 30.60 Km", None),  # 요금총액 못 읽음
+])
+def test_taxi_meter_total_fare(text, amount):
+    d = extract_from_text(text)
+    assert d.amount == amount
 
 
 # ------------------------------------------------------------------ 정리·금액

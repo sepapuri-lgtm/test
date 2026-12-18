@@ -5,7 +5,7 @@ import datetime as _dt
 import re
 from typing import Optional
 
-from .config import MappingEntry
+from .config import NO_CARD_USER, MappingEntry
 from .models import ReceiptData, ReceiptItem
 from .rules import ZERO_DECIMAL, is_person_name
 
@@ -87,7 +87,7 @@ _NOT_A_NAME = re.compile(r"법인|회사|organization|'s\b|@|주식|inc\b|llc|co
 
 
 def resolve_user(item: ReceiptItem, mapping: list[MappingEntry], fuzzy: bool = False) -> None:
-    """사용자 판단 우선순위: 사람이 고친 값 > 결재자 이름 > 매핑표(카드번호) > 영수증의 이름."""
+    """사용자 판단 우선순위: 사람이 고친 값 > 결재자 이름 > 매핑표(카드번호) > 영수증의 이름 > 카드번호가 없으면 NO_CARD_USER."""
     d = item.data
     if "user" in item.manual:
         d.user_source = "manual"
@@ -111,6 +111,10 @@ def resolve_user(item: ReceiptItem, mapping: list[MappingEntry], fuzzy: bool = F
         u = ""
     if u and re.fullmatch(r"[가-힣]{2,4}", u) and not is_person_name(u):
         u = ""
+    if not u and not d.card_last4 and not d.card_first4:
+        d.set("user", NO_CARD_USER, 1.0)
+        d.user_source = "nocard"
+        return
     d.set("user", u, min(d.conf("user"), 0.75) if u else 0.0)
     d.user_source = "receipt" if u else ""
 

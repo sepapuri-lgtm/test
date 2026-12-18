@@ -184,6 +184,11 @@ _TOTAL_STRONG = re.compile(
 _NOT_TOTAL = re.compile(
     r"공\s*급\s*가|부\s*가\s*세|과\s*세|면\s*세|봉사료|vat|tax|sub\s*total|subtotal|할인|포인트|잔액|거스름|받은\s*금액|"
     r"통행료|물품\s*[가기]액|단가|수량|부가가치세", re.I)
+# 택시 미터기: OCR이 '통행료'를 '통행무'처럼 읽기도 하고, '35,800원'의 '원'을 8로 읽어 '35,8008'이 되기도 한다
+_FARE_LABEL = re.compile(r"요\s*금\s*[총종]\s*[액엑역]|total\s*fa", re.I)
+_TOLL = re.compile(r"통\s*행|toll", re.I)
+_METER_SKIP = re.compile(r"통\s*행|toll|할\s*증|surcharge", re.I)
+_LOOSE_KRW = re.compile(r"(?<![\d,])(\d{1,3}(?:\s?,\s?\d{3})+)")
 _SUPPLY_LABEL = re.compile(r"공\s*급\s*가\s*액?|물품\s*[가기]액|과세\s*물품|공급\s*금액", re.I)
 _VAT_LABEL = re.compile(r"부\s*가\s*세|부가가치세|vat", re.I)
 
@@ -300,11 +305,24 @@ def best_amount(lines, currency):
         if before and after:
             return before[-1] + after[0], 0.85, supply
 
-    # 택시 미터기: 요금총액 — 다른 …원 금액과 함께 가장 큰 값
-    if re.search(r"요금\s*총|total\s*fare", text, re.I) and currency == "KRW":
-        won = [v for ln in lines for v in krw_amounts(ln) if not _NOT_TOTAL.search(ln)]
+    # 택시 미터기: 요금총액 줄(같은 줄 뒤나 바로 아래 줄)의 금액. 통행료·할증 줄은 건너뛰고,
+    # 통행료로 읽힌 금액은 후보에서 뺀다. 요금총액을 못 읽으면 통행료 대신 비워 둔다
+    if currency == "KRW" and any(_FARE_LABEL.search(ln) for ln in lines):
+        tolls = {_to_num(m.group(1)) for ln in lines if _TOLL.search(ln) for m in _LOOSE_KRW.finditer(ln)}
+        for i, ln in enumerate(lines):
+            m = _FARE_LABEL.search(ln)
+            if not m:
+                continue
+            nxt = lines[i + 1] if i + 1 < len(lines) else ""
+            for cand in (ln[m.end():], "" if _METER_SKIP.search(nxt) else nxt):
+                vals = [v for v in (_to_num(x.group(1)) for x in _LOOSE_KRW.finditer(cand)) if v >= 1000 and v not in tolls]
+                if vals:
+                    return vals[0], 0.9, supply
+        won = [v for ln in lines if not _METER_SKIP.search(ln) and not _NOT_TOTAL.search(ln)
+               for v in krw_amounts(ln) if v >= 1000 and v not in tolls]
         if won:
-            return max(won), 0.85, supply
+            return max(won), 0.6, supply
+        return None, 0.0, supply
 
     if labelled:
         strong = [t for t in labelled if t[0]]

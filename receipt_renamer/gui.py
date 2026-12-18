@@ -441,7 +441,7 @@ class App:
         if key == "user":
             d.user_source = "manual"
             self._propagate_user(it)
-        if key == "card_last4" and "user" not in it.manual:
+        if key in ("card_last4", "card_first4") and "user" not in it.manual:  # 카드번호를 고치면 사용자도 다시 정한다
             finish(it, self.mapping)
         self._update_row(it)
         self._fill_form(it)

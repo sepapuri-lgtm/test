@@ -244,7 +244,7 @@ const SYMBOLS = { KRW: "₩", USD: "$", EUR: "€", JPY: "¥", GBP: "£", CNY: "
 const ZERO = new Set(["KRW", "JPY", "VND"]);
 const HINTS = [["CN¥","CNY"],["HK$","HKD"],["A$","AUD"],["C$","CAD"],["US$","USD"],["₩","KRW"],["￦","KRW"],["원","KRW"],["$","USD"],["달러","USD"],["€","EUR"],["유로","EUR"],["£","GBP"],["¥","JPY"],["엔","JPY"],["위안","CNY"]];
 const CORP = /\(주\)|㈜|주식회사|\(유\)|유한회사|,?\s+(?:Inc|LLC|Ltd|Corp|PBC|GmbH|Limited|Pte)\.?$/g;
-const ALIASES = [[/카카오\s*T|kakao\s*t|카카오\s*모빌리티|카카오\s*택시/i, "카카오택시"], [/^개인\s*택시$/, "개인택시"]];
+const ALIASES = [[/카카오\s*T|kakao\s*t|카카오\s*모빌리티|카카오\s*택시/i, "카카오택시"], [/^개인\s*택시$/, "개인택시"], [/^(?:개|게|캐|ㄱ\s*H|ㄱ\s*ㅐ|7\s*H|7\s*ㅐ|기\s*H|J\s*H)\s*인\s*(?:택|댁|텍|태|탁)\s*(?:시|사|지|AI|Al|A1|A\||ㅅ\s*[Il1|]|人\s*[Il1|]?)?$/i, "개인택시"]];
 const CHECK = ["date", "user", "amount", "merchant"];
 
 const maskify = s => String(s ?? "").replace(/[xX•●○·#?]/g, "*");

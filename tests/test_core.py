@@ -278,3 +278,10 @@ def test_latin_name_matched_to_mapping():
         resolve_user(it, maps)
         assert it.data.user == want
         assert it.data.user_source == "receipt"
+
+
+def test_ocr_garbled_personal_taxi():
+    from receipt_renamer.normalize import clean_merchant
+    assert clean_merchant("ㄱH인택Al") == "개인택시"
+    assert clean_merchant("7H인택시") == "개인택시"
+    assert clean_merchant("법인택시") == "법인택시"

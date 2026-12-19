@@ -535,7 +535,7 @@ def detect_form(text: str) -> str:
         return "카카오택시"
     if re.search(r"가맹점\s*[:：]?\s*개인\s*택시", text) or "개인택시" in c:
         return "개인택시"
-    if re.search(r"total\s*fare", text, re.I) or ("요금총" in c and ("탑승" in c or _CAR_PLATE.search(text))):
+    if re.search(r"t[o0]t[ao0]l\s*f[ao]re", text, re.I) or ("요금총" in c and ("탑승" in c or _CAR_PLATE.search(text))):
         return "개인택시"
     if re.search(r"카카오\s*T|카카오모빌리티", text) and "택시" in c:
         return "카카오택시"

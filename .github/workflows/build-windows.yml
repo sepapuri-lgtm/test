@@ -24,6 +24,9 @@ jobs:
         run: |
           python -m receipt_renamer --selftest
           exit 0
+      - name: 빌드 정보 넣기 (화면 오른쪽 아래 버전 옆에 표시)
+        shell: bash
+        run: echo "BUILD = \"${GITHUB_SHA::7} · $(date -u +%Y-%m-%d)\"" > receipt_renamer/_build.py
       - name: exe 빌드
         run: >
           pyinstaller --noconfirm --clean --onefile --windowed --name ReceiptRenamer
@@ -40,8 +43,10 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          PYTHONIOENCODING: utf-8
         run: |
-          notes="커밋 ${GITHUB_SHA::7} 에서 만든 Windows 실행 파일입니다. 서명되지 않아 스마트 앱 컨트롤이 켜져 있으면 실행이 막힐 수 있습니다."
+          ver=$(python -c "from receipt_renamer import version_text; print(version_text())")
+          notes="$ver · 커밋 ${GITHUB_SHA::7} 에서 만든 Windows 실행 파일입니다. 서명되지 않아 스마트 앱 컨트롤이 켜져 있으면 실행이 막힐 수 있습니다."
           if gh release view app-latest >/dev/null 2>&1; then
             gh release upload app-latest dist/ReceiptRenamer.exe --clobber
             gh release edit app-latest --notes "$notes" --latest

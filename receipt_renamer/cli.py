@@ -6,7 +6,7 @@ import csv
 import io
 import sys
 
-from . import VERSION
+from . import version_text
 
 
 def _selftest(settings) -> int:
@@ -20,7 +20,7 @@ def _selftest(settings) -> int:
         print(f"[{'OK' if not err else '실패'}] {name}" + (f" - {err}" if err else ""))
         ok = ok and not err
 
-    print(f"영수증 파일명 변환기 v{VERSION} 자가 점검")
+    print(f"영수증 파일명 변환기 {version_text()} 자가 점검")
     for mod, label in (("PIL", "Pillow"), ("pymupdf", "PyMuPDF(PDF)"), ("openpyxl", "openpyxl(엑셀)"),
                        ("anthropic", "anthropic(AI)")):
         try:
@@ -91,7 +91,7 @@ def main(argv=None) -> int:
         sys.stdout = io.StringIO()
         sys.stderr = io.StringIO()
     p = argparse.ArgumentParser(prog="ReceiptRenamer", description="카드 영수증 파일명 자동 변환기")
-    p.add_argument("--version", action="version", version=f"v{VERSION}")
+    p.add_argument("--version", action="version", version=version_text())
     p.add_argument("--selftest", action="store_true", help="부품·연결·추출 점검")
     sub = p.add_subparsers(dest="cmd")
     pe = sub.add_parser("extract", help="추출 결과를 CSV로 미리보기")

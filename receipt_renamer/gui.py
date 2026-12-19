@@ -9,7 +9,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from . import APP_NAME, VERSION, ai, loader, ocr
+from . import APP_NAME, ai, loader, ocr, version_text
 from .config import (DEFAULT_TEMPLATE, get_api_key, load_mapping, load_settings, mapping_to_text,
                      parse_mapping_text, save_mapping, save_settings, upsert_mapping)
 from .extractor import BatchRunner, choose_engine, finish
@@ -62,7 +62,7 @@ def _open_file(p: Path):
 class App:
     def __init__(self):
         self.root = TkinterDnD.Tk() if DND_OK else tk.Tk()
-        self.root.title(f"{APP_NAME} v{VERSION}")
+        self.root.title(f"{APP_NAME} {version_text()}")
         self.root.geometry("1400x860")
         self.root.minsize(1000, 600)
         self.settings = load_settings()
@@ -233,7 +233,10 @@ class App:
         self.error_label.pack(anchor="w")
 
         self.status = tk.StringVar(value="영수증을 끌어다 놓거나 [파일 추가]/[폴더 추가]를 누르세요.")
-        tk.Label(self.root, textvariable=self.status, anchor="w", bg=PINK, fg=TEXT, padx=8).pack(fill="x", side="bottom")
+        sbar = tk.Frame(self.root, bg=PINK)
+        sbar.pack(fill="x", side="bottom")
+        tk.Label(sbar, text=version_text(), anchor="e", bg=PINK, fg=PINK_DEEP, padx=8).pack(side="right")  # 버전
+        tk.Label(sbar, textvariable=self.status, anchor="w", bg=PINK, fg=TEXT, padx=8).pack(side="left", fill="x", expand=True)
 
     # ------------------------------------------------------------ 입력
     def _on_drop(self, event):

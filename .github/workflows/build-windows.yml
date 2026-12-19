@@ -27,11 +27,15 @@ jobs:
       - name: 빌드 정보 넣기 (화면 오른쪽 아래 버전 옆에 표시)
         shell: bash
         run: echo "BUILD = \"${GITHUB_SHA::7} · $(date -u +%Y-%m-%d)\"" > receipt_renamer/_build.py
+      - name: exe 속성(자세히 탭)에 넣을 버전 정보 만들기
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/make_version_file.py version_info.txt
       - name: exe 빌드
         run: >
           pyinstaller --noconfirm --clean --onefile --windowed --name ReceiptRenamer
           --collect-all tkinterdnd2 --collect-all winrt --collect-all pillow_heif
-          --collect-submodules receipt_renamer run_app.py
+          --collect-submodules receipt_renamer --version-file version_info.txt run_app.py
       - uses: actions/upload-artifact@v4
         with:
           name: ReceiptRenamer-exe
@@ -45,12 +49,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PYTHONIOENCODING: utf-8
         run: |
-          ver=$(python -c "from receipt_renamer import version_text; print(version_text())")
-          notes="$ver · 커밋 ${GITHUB_SHA::7} 에서 만든 Windows 실행 파일입니다. 서명되지 않아 스마트 앱 컨트롤이 켜져 있으면 실행이 막힐 수 있습니다."
+          ver=$(python -c "from receipt_renamer import VERSION; print(VERSION)")
+          vt=$(python -c "from receipt_renamer import version_text; print(version_text())")
+          vexe="ReceiptRenamer-v$ver.exe"          # 받은 파일 이름에 버전이 보이게
+          cp dist/ReceiptRenamer.exe "dist/$vexe"
+          notes="$vt · 커밋 ${GITHUB_SHA::7} 에서 만든 Windows 실행 파일입니다. 서명되지 않아 스마트 앱 컨트롤이 켜져 있으면 실행이 막힐 수 있습니다."
           if gh release view app-latest >/dev/null 2>&1; then
-            gh release upload app-latest dist/ReceiptRenamer.exe --clobber
+            # 예전 버전 이름의 파일은 지운다(최신 버전 하나만 남김)
+            for a in $(gh release view app-latest --json assets --jq '.assets[].name' | grep '^ReceiptRenamer-v' | grep -vxF "$vexe" || true); do
+              gh release delete-asset app-latest "$a" --yes
+            done
+            gh release upload app-latest dist/ReceiptRenamer.exe "dist/$vexe" --clobber
             gh release edit app-latest --notes "$notes" --latest
           else
-            gh release create app-latest dist/ReceiptRenamer.exe --target "$GITHUB_SHA" \
+            gh release create app-latest dist/ReceiptRenamer.exe "dist/$vexe" --target "$GITHUB_SHA" \
               --title "영수증 파일명 변환기 (Windows)" --notes "$notes" --latest
           fi

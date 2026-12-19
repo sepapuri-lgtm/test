@@ -203,7 +203,14 @@ class App:
         self.tree.tag_configure("review", background=YELLOW)
         self.tree.tag_configure("fail", background=ORANGE)
         vs = ttk.Scrollbar(left, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=vs.set)
+        def _yscroll(first, last, vs=vs):
+            # 목록이 창에 다 들어가면 세로 스크롤 막대를 숨긴다
+            if float(first) <= 0.0 and float(last) >= 1.0:
+                vs.grid_remove()
+            else:
+                vs.grid()
+            vs.set(first, last)
+        self.tree.configure(yscrollcommand=_yscroll)
         self.tree.grid(row=0, column=0, sticky="nsew")
         vs.grid(row=0, column=1, sticky="ns")
         left.rowconfigure(0, weight=1)
@@ -564,11 +571,13 @@ class App:
         crop = img.crop((int(x - src_half), int(y - src_half), int(x + src_half), int(y + src_half)))
         crop = crop.resize((box, box), Image.LANCZOS)
         self._mag_img = ImageTk.PhotoImage(crop)
-        cw = self.canvas.winfo_width()
-        mx = e.x + 20 if e.x + 20 + box < cw else e.x - 20 - box
-        my = max(0, min(e.y - box // 2, self.canvas.winfo_height() - box))
+        # 포인터가 돋보기 창의 한가운데에 오게(가장자리에서는 창 일부가 잘려 보인다)
+        mx, my = e.x - box // 2, e.y - box // 2
         self.canvas.create_rectangle(mx - 2, my - 2, mx + box + 2, my + box + 2, outline=PINK_DEEP, width=2, tags="mag")
         self.canvas.create_image(mx, my, image=self._mag_img, anchor="nw", tags="mag")
+        for dx, dy in ((-10, 0), (4, 0)):  # 가운데 표시(+), 포인터 바로 위는 비워 둔다
+            self.canvas.create_line(e.x + dx, e.y, e.x + dx + 6, e.y, fill=PINK_DEEP, width=2, tags="mag")
+            self.canvas.create_line(e.x, e.y + dx, e.x, e.y + dx + 6, fill=PINK_DEEP, width=2, tags="mag")
 
     def _wheel(self, e, delta=None):
         d = delta if delta is not None else e.delta

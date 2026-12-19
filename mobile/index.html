@@ -362,12 +362,29 @@ function cleanSigner(name) {  // 결재자 칸에서 읽은 글자가 한국 사
   name = String(name || "").replace(/\s+/g, "");
   return /^[가-힣]{2,4}$/.test(name) && !SIGNER_STOP.has(name) && !NOT_A_PERSON.test(name) ? name : "";
 }
+// 영문 이름(MINBAE KIM)을 매핑표의 한글 이름(김민배)과 맞춰 본다 (PC 프로그램 romanize.py와 같은 규칙)
+const RO_INI = [["g", "k"], ["kk", "gg"], ["n"], ["d", "t"], ["tt"], ["r", "l"], ["m"], ["b", "p"], ["pp"], ["s", "sh"], ["ss"], [""], ["j", "ch"], ["jj"], ["ch"], ["k"], ["t"], ["p"], ["h"]], RO_VOW = [["a"], ["ae", "e"], ["ya"], ["yae"], ["eo", "u", "o"], ["e", "ae"], ["yeo", "yu", "yo"], ["ye"], ["o", "oh"], ["wa"], ["wae"], ["oe", "wi"], ["yo"], ["u", "oo", "woo"], ["wo"], ["we"], ["wi"], ["yu", "you"], ["eu", "u"], ["ui", "eui"], ["i", "ee", "y"]], RO_FIN = [[""], ["k", "g"], ["kk"], ["k"], ["n"], ["n"], ["n"], ["t", "d"], ["l"], ["k"], ["m"], ["l"], ["l"], ["l"], ["p"], ["l"], ["m"], ["p", "b"], ["p"], ["t", "s"], ["t"], ["ng"], ["t", "j"], ["t"], ["k"], ["t"], ["p"], ["t"]], RO_SUR = {"김": ["kim", "gim"], "이": ["lee", "yi", "rhee", "i", "rhie", "ri"], "박": ["park", "pak", "bak"], "최": ["choi", "choe", "choy"], "정": ["jung", "jeong", "chung", "jong"], "강": ["kang", "gang"], "조": ["cho", "jo"], "윤": ["yoon", "yun"], "장": ["jang", "chang"], "임": ["lim", "im", "rim"], "한": ["han"], "오": ["oh", "o"], "서": ["seo", "suh", "so"], "신": ["shin", "sin"], "권": ["kwon", "gwon"], "황": ["hwang"], "안": ["ahn", "an"], "송": ["song"], "류": ["ryu", "yoo", "yu", "ryoo"], "유": ["yoo", "yu", "you"], "홍": ["hong"], "전": ["jeon", "jun", "chun"], "고": ["ko", "go"], "문": ["moon", "mun"], "손": ["son", "sohn"], "양": ["yang"], "배": ["bae", "bai"], "백": ["baek", "paik", "back", "baik"], "허": ["heo", "huh", "hur"], "남": ["nam"], "노": ["noh", "no", "roh"], "하": ["ha"], "곽": ["kwak", "gwak"], "성": ["sung", "seong"], "차": ["cha"], "주": ["joo", "ju", "chu"], "우": ["woo", "u"], "구": ["koo", "gu", "ku"], "민": ["min"], "나": ["na", "ra"], "진": ["jin", "chin"], "지": ["ji", "chi"], "엄": ["eom", "um"], "채": ["chae"], "원": ["won"], "천": ["cheon", "chun"], "방": ["bang", "pang"], "공": ["kong", "gong"], "현": ["hyun", "hyeon"], "함": ["ham"], "변": ["byun", "byeon"], "염": ["yeom", "yum"], "여": ["yeo", "yuh"], "추": ["chu", "choo"], "도": ["do", "doh"], "소": ["so"], "석": ["seok", "suk"], "선": ["sun", "seon"], "설": ["seol", "sul"], "마": ["ma"], "길": ["gil", "kil"], "연": ["yeon", "yun"], "위": ["wi", "wee"], "표": ["pyo"], "명": ["myung", "myeong"], "기": ["ki", "gi"], "반": ["ban"], "왕": ["wang"], "금": ["keum", "geum"], "옥": ["ok"], "육": ["yook", "yuk"], "인": ["in"], "맹": ["maeng"], "제": ["je"], "모": ["mo"], "탁": ["tak"], "국": ["kook", "guk"], "어": ["eo"], "은": ["eun"], "편": ["pyun", "pyeon"], "용": ["yong"], "예": ["ye"], "경": ["kyung", "gyeong"], "봉": ["bong"], "사": ["sa"], "부": ["boo", "bu"], "황보": ["hwangbo"], "남궁": ["namgung", "namkung"], "선우": ["sunwoo", "seonu"], "제갈": ["jegal"], "독고": ["dokgo"]};
+function roSyl(ch) { const c = ch.charCodeAt(0) - 0xAC00; if (c < 0 || c >= 11172) return [];
+  const a = RO_INI[Math.floor(c / 588)], b = RO_VOW[Math.floor((c % 588) / 28)], f = RO_FIN[c % 28], out = [];
+  for (const x of a) for (const y of b) for (const z of f) out.push(x + y + z); return out; }
+function roGiven(g) { let acc = [""]; for (const ch of g) { const p = roSyl(ch); if (!p.length) return new Set();
+  const n = []; for (const a of acc) for (const b of p) { n.push(a + b); if (n.length >= 4000) break; } acc = n; } return new Set(acc); }
+function latinMatches(latin, ko) {
+  if (!/^[가-힣]{2,5}$/.test(ko || "")) return false;
+  const toks = String(latin || "").toLowerCase().split(/[^a-z]+/).filter(Boolean); if (toks.length < 2) return false;
+  const splits = []; for (const n of [2, 1]) if (RO_SUR[ko.slice(0, n)] && ko.length > n) splits.push([ko.slice(0, n), ko.slice(n)]);
+  splits.push([ko[0], ko.slice(1)]);
+  for (const [sur, given] of splits) { const surs = new Set([...(RO_SUR[sur] || []), ...roGiven(sur)]), gv = roGiven(given);
+    for (let k = 0; k < toks.length; k++) if (surs.has(toks[k]) && gv.has(toks.filter((_, j) => j !== k).join(""))) return true; }
+  return false;
+}
+function latinToKorean(latin, names) { const hit = [...new Set(names)].filter(n => latinMatches(latin, n)); return hit.length === 1 ? hit[0] : ""; }
 const NO_CARD_USER = "김미미";
 function applyMap(d, map) {
   if (d.manualUser || d.signer) return;  // 직접 고친 사용자, 결재자 이름으로 정한 사용자는 그대로
   const [name, c] = lookupUser(d.card_last4, map, d.card_first4);
   if (name) { d.user = name; d.conf.user = c; d.fromMap = true; }
-  else if (d.billTo) { d.user = d.billTo; d.conf.user = 0.7; d.fromMap = true; }  // 영문 청구서 'Bill to' 이름(카드 매핑이 없을 때)
+  else if (d.billTo) { d.user = /[가-힣]/.test(d.billTo) ? d.billTo : latinToKorean(d.billTo, Object.values(map)) || d.billTo; d.conf.user = 0.7; d.fromMap = true; }  // 청구서·예약 영수증의 이름 칸(영문 이름은 매핑표의 한글 이름과 맞으면 한글로)  // 영문 청구서 'Bill to' 이름(카드 매핑이 없을 때)
   else if (!d.card_last4 && !d.card_first4) { d.user = NO_CARD_USER; d.conf.user = 1; d.fromMap = true; }  // 카드번호가 없는 영수증
   else if (d.fromMap) { d.user = ""; d.conf.user = 0; d.fromMap = false; }  // 매핑표에서 지운 카드
 }
@@ -595,7 +612,7 @@ const R = {
   approval: /승인\s*번호[^\d\n]{0,5}(\d{6,10})/,
   signer: /(?:결\s*재\s*자|결\s*제\s*자|서\s*명\s*자?|카\s*드\s*소\s*지\s*자|사\s*용\s*자)(?:\s*[:：)\]]\s*|\s+)([가-힣](?:\s?[가-힣]){1,3})(?![가-힣])/g,  // '결재자: 김민배'
   approvalSlash: /(?<!\d)(\d{8})\s*\//,
-  billTo: /(?:^|\n)[ \t]*(?:[Bb]ill(?:ed)?[ \t]+[Tt]o|BILL[ \t]+TO|[Bb]illing[ \t]+[Nn]ame|[Ss]old[ \t]+[Tt]o|[Cc]ustomer(?:[ \t]+[Nn]ame)?|청구[ \t]*대상|구매자)[ \t]*[:：]?\s*([가-힣]{2,4}|[A-Z][a-z]+(?: [A-Z][a-z]+){1,2})(?![가-힣A-Za-z])/,
+  billTo: /(?:^|\n)[ \t]*(?:[Bb]ill(?:ed)?[ \t]+[Tt]o|BILL[ \t]+TO|[Bb]illing[ \t]+[Nn]ame|[Ss]old[ \t]+[Tt]o|[Cc]ustomer(?:[ \t]+[Nn]ame)?|[Gg]uest(?:[ \t]+[Nn]ame)?|청구[ \t]*대상|구매자|(?:고객|예약자|투숙객)?[ \t]*(?:이름|성명)|고객명|예약자명)[ \t]*[:：]?\s*([가-힣]{2,4}|[A-Z][A-Za-z]+(?:-[A-Za-z]+)?(?:[ \/][A-Z][A-Za-z]+(?:-[A-Za-z]+)?){1,2})(?![가-힣A-Za-z])/,
   merchant: /(?:가맹점(?!\s*번\s*[호오])\s*명?|상\s*호\s*명?|매장\s*명|사업자(?!\s*(?:번호|등록)))\s*[:：]?\s*([^\n]+)/,
   // 줄 끝이나, PDF에서 옆 칸과 붙어 나온 경우 공백 두 칸 앞까지: 'Anthropic, PBC   @anthropic'
   merchantEn: /^([A-Z][\w&.' -]{0,60}?,?\s+(?:Inc|LLC|Ltd|Corp|Co|PBC|GmbH|Limited|Pte)\.?)(?=\s{2,}|\s*$)/m,
@@ -758,7 +775,7 @@ function ruleExtract(text) {
   } else if ((m = text.match(R.cardLoose) || text.match(R.cardToken))) d.card_last4 = cleanLast4(m[2]);  // 느슨한 모양은 앞 덩어리가 앞번호인지 확실치 않다
   else if ((m = text.match(R.cardEn))) d.card_last4 = m[1];
   else { const nick = nickFirst4(text); if (nick) d.card_first4 = nick; else { const s = new Set([...text.matchAll(R.masked)].map(x => x[1])); if (s.size === 1) d.card_last4 = [...s][0]; } }
-  if ((m = text.match(R.billTo)) && !SIGNER_STOP.has(m[1]) && !NOT_A_PERSON.test(m[1])) d.billTo = m[1];
+  if ((m = text.match(R.billTo)) && !SIGNER_STOP.has(m[1]) && !NOT_A_PERSON.test(m[1]) && !/\b(street|road|ave|city|korea|hotel|inc|ltd|llc|pbc|corp)\b/i.test(m[1])) d.billTo = m[1];
   for (const s of text.matchAll(R.signer)) { const name = cleanSigner(s[1]); if (name) { d.signer = name; break; } }
   if ((m = text.match(R.approval) || text.match(R.approvalSlash))) d.approval_no = m[1];
   if ((m = text.match(R.merchant) || text.match(R.merchantEn))) d.merchant = m[1].trim();

@@ -262,3 +262,19 @@ def test_english_invoice_bill_to_and_brand_card():
     assert d.card_last4 == "8452"
     assert d.user == "김민배"
     assert "Anthropic" in d.merchant
+
+
+def test_latin_name_matched_to_mapping():
+    from pathlib import Path
+    from receipt_renamer.config import MappingEntry
+    from receipt_renamer.models import ReceiptItem
+    from receipt_renamer.normalize import resolve_user
+    from receipt_renamer.rules import extract_from_text
+    text = ("Agoda Company Pte, Ltd.\n결제일\n2026년 12월 16일\n영수증\n고객 이름 및 주소\n이름\nMINBAE KIM\n"
+            "이메일 주소\nx@example.com\n총 금액\nKRW 419,000 (USD 311.96)\n")
+    mapping = [MappingEntry("2580", "김민배", "last"), MappingEntry("1234", "김미미", "last")]
+    for maps, want in ((mapping, "김민배"), ([], "MINBAE KIM")):
+        it = ReceiptItem(Path("r.pdf"), data=extract_from_text(text))
+        resolve_user(it, maps)
+        assert it.data.user == want
+        assert it.data.user_source == "receipt"

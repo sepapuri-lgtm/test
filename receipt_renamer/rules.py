@@ -491,7 +491,9 @@ def find_approver(lines):
 
 
 # 영문 청구서의 "Bill to" 다음 줄 이름 (카드 매핑이 없을 때 사용자로 씀)
-_BILL_TO = re.compile(r"^\s*(bill(?:ed)?\s*to|billing\s*(?:name|address)|sold\s*to|customer(?:\s*name)?|청구\s*대상|구매자)\s*[:：]?\s*(.*)$", re.I)
+_BILL_TO = re.compile(
+    r"^\s*(bill(?:ed)?\s*to|billing\s*(?:name|address)|sold\s*to|customer(?:\s*name)?|guest(?:\s*name)?|"
+    r"청구\s*대상|구매자|(?:고객|예약자|투숙객|구매자)?\s*(?:이름|성명)|고객명|예약자명)\s*[:：]?\s*(.*)$", re.I)
 
 
 def find_bill_to(lines):
@@ -503,7 +505,9 @@ def find_bill_to(lines):
         cand = cand.rstrip("님").strip()
         if is_person_name(cand):
             return cand
-        if re.fullmatch(r"[A-Z][a-z]+(?: [A-Z][a-z]+){1,2}", cand):
+        # 영문 이름: 'John Smith', 'MINBAE KIM', 'Kim Min-bae'
+        if re.fullmatch(r"[A-Z][A-Za-z]+(?:-[A-Za-z]+)?(?:[ /][A-Z][A-Za-z]+(?:-[A-Za-z]+)?){1,2}", cand) \
+                and not re.search(r"\b(street|road|ave|city|korea|hotel|inc|ltd|llc|pbc|corp)\b", cand, re.I):
             return cand
     return ""
 

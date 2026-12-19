@@ -7,6 +7,7 @@ from typing import Optional
 
 from .config import NO_CARD_USER, MappingEntry
 from .models import ReceiptData, ReceiptItem
+from .romanize import to_korean
 from .rules import ZERO_DECIMAL, is_person_name
 
 # ------------------------------------------------------------------ 가맹점
@@ -111,6 +112,11 @@ def resolve_user(item: ReceiptItem, mapping: list[MappingEntry], fuzzy: bool = F
         u = ""
     if u and re.fullmatch(r"[가-힣]{2,4}", u) and not is_person_name(u):
         u = ""
+    if u and not re.search(r"[가-힣]", u):
+        # 영문 이름(MINBAE KIM)이 매핑표의 한 사람과 맞으면 한글 이름으로
+        ko = to_korean(u, [e.name for e in mapping])
+        if ko:
+            u = ko
     if not u and not d.card_last4 and not d.card_first4:
         d.set("user", NO_CARD_USER, 1.0)
         d.user_source = "nocard"

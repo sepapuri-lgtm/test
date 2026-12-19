@@ -285,3 +285,10 @@ def test_ocr_garbled_personal_taxi():
     assert clean_merchant("ㄱH인택Al") == "개인택시"
     assert clean_merchant("7H인택시") == "개인택시"
     assert clean_merchant("법인택시") == "법인택시"
+
+
+def test_ocr_garbled_personal_taxi_any_jamo():
+    from receipt_renamer.normalize import clean_merchant
+    assert clean_merchant("ㅋH인택Al") == "개인택시"
+    assert clean_merchant("\u110fH인택Äl") == "개인택시"
+    assert clean_merchant("신인택배") == "신인택배"

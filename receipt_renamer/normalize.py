@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import datetime as _dt
 import re
+import unicodedata
 from typing import Optional
 
 from .config import NO_CARD_USER, MappingEntry
@@ -37,6 +38,12 @@ def clean_merchant(name: str) -> str:
         if pat.search(s):
             s = rep
             break
+    else:
+        # OCR이 '개'·'시'를 어떤 글자로 깨뜨려도(ㅋH인택Al, ᄀH인택Äl …) 짧은 값에 '인택'이 있으면 개인택시
+        c = re.sub(r"\s+", "", unicodedata.normalize("NFKC", s))
+        if len(c) <= 8 and re.search(r"인(?:택|댁|텍|태|탁)(?!배)", c) and not re.match(r"법|회사|주식", c) \
+                and "운수" not in c:
+            s = "개인택시"
     # 가맹점번호 같은 숫자만 남으면 버림
     if re.fullmatch(r"[\d\-\s]+", s):
         return ""

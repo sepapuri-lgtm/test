@@ -329,6 +329,8 @@ function normalize(d, map) {
   if (d.time && !/^([01]\d|2[0-3])[0-5]\d$/.test(d.time)) d.time = "";
   let m = String(d.merchant || "").replace(/\s*[\[(]\s*\d[\d\- ]*[\])]/g, "").replace(CORP, "").replace(/\s+/g, " ").trim();
   for (const [re, name] of ALIASES) if (re.test(m)) { m = name; break; }
+  { const c = m.normalize("NFKC").replace(/\s+/g, "");  // OCR이 '개'·'시'를 깨뜨려도(ㅋH인택Al) 짧은 값에 '인택'이 있으면 개인택시
+    if (c.length <= 8 && /인(?:택|댁|텍|태|탁)(?!배)/.test(c) && !/^(?:법|회사|주식)/.test(c) && !c.includes("운수")) m = "개인택시"; }
   d.merchant = m;
   if (!VAT_EXCLUDED.includes(d.category)) d.category = categorize(m);
   applyVat(d);

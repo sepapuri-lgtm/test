@@ -251,3 +251,14 @@ def test_render_examples():
 def test_sanitize():
     assert sanitize('a\\b/c:d*e?f"g<h>i|j') == "abcdefghij"
     assert sanitize("₩45,000 $1") == "₩45,000 $1"
+
+
+def test_english_invoice_bill_to_and_brand_card():
+    from receipt_renamer.rules import extract_from_text
+    text = ("Receipt\nInvoice number\nTZ6KPJPD-0004\nDate paid\nDecember 17, 2026\n"
+            "Anthropic, PBC\n548 Market Street\nBill to\n김민배\n서울특별시 은평구\n"
+            "Total\n$22.00\nAmount paid\n$22.00\nPayment method\nVisa - 8452\n")
+    d = extract_from_text(text)
+    assert d.card_last4 == "8452"
+    assert d.user == "김민배"
+    assert "Anthropic" in d.merchant

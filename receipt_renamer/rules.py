@@ -357,6 +357,10 @@ _CARD_TAIL = re.compile(
 _CARD_EN = re.compile(r"(?:ending in|ends with|card\s*(?:no\.?|number)?\s*[:#]?\s*[x*•]+)\s*(\d{4})", re.I)
 _CARD_BAD = re.compile(r"전표|사업자|가맹점\s*번호|승인\s*번호|전화|tel|fax|대표|주문|거래\s*번호|등록|차량|단말", re.I)
 _CARD_LABEL = re.compile(r"카드|card|결제\s*수단|visa|master|amex", re.I)
+# 영문 결제 내역: "Visa - 8452", "Mastercard •••• 1234"
+_CARD_BRAND = re.compile(
+    r"\b(?:visa|master\s*card|master|amex|american\s+express|jcb|union\s*pay|discover|diners)\b"
+    r"\s*(?:card)?\s*[-–—:•*·xX\s]*\s*(?:ending\s+in\s*)?(\d{4})(?!\d)", re.I)
 
 
 def find_card(lines):
@@ -385,6 +389,9 @@ def find_card(lines):
             m = _CARD_EN.search(ln)
             if m:
                 return m.group(1), "", 0.9
+            m = _CARD_BRAND.search(ln)
+            if m:
+                return m.group(1), "", 0.85
             m = _CARD_TAIL.search(ln)
             if m and (strict or _CARD_LABEL.search(ln) is None):
                 return m.group(1), "", 0.85 if strict else 0.7
@@ -483,6 +490,24 @@ def find_approver(lines):
     return ""
 
 
+# 영문 청구서의 "Bill to" 다음 줄 이름 (카드 매핑이 없을 때 사용자로 씀)
+_BILL_TO = re.compile(r"^\s*(bill(?:ed)?\s*to|billing\s*(?:name|address)|sold\s*to|customer(?:\s*name)?|청구\s*대상|구매자)\s*[:：]?\s*(.*)$", re.I)
+
+
+def find_bill_to(lines):
+    for i, ln in enumerate(lines):
+        m = _BILL_TO.match(ln)
+        if not m:
+            continue
+        cand = m.group(2).strip() or (lines[i + 1].strip() if i + 1 < len(lines) else "")
+        cand = cand.rstrip("님").strip()
+        if is_person_name(cand):
+            return cand
+        if re.fullmatch(r"[A-Z][a-z]+(?: [A-Z][a-z]+){1,2}", cand):
+            return cand
+    return ""
+
+
 # ------------------------------------------------------------------ 가맹점
 
 _MERCHANT_LABEL = re.compile(
@@ -492,6 +517,10 @@ _MERCHANT_SKIP = re.compile(r"번호|주소|전화|tel|대표|사업자|no\.?$",
 _HEADER_WORDS = re.compile(
     r"^(카드\s*)?(영수증|매출\s*전표|신용\s*카드|전표|receipt|invoice|거래\s*명세서|거래내역서|고객용|가맹점용|승인|"
     r"카드\s*매출|매출전표|신용승인|현금영수증|cash receipt)", re.I)
+_EN_COMPANY = re.compile(r",?\s*\b(inc|llc|l\.l\.c|pbc|ltd|limited|corp|corporation|gmbh|plc|pte|b\.v|s\.a)\b\.?\s*$", re.I)
+_EN_LABEL = re.compile(
+    r"^(invoice|receipt|date|order|payment|bill|billing|ship|vat|tax|amount|total|subtotal|description|qty|"
+    r"unit\s*price|page|paid|due)\b", re.I)
 _CAR_PLATE = re.compile(r"(?<![\d])\d{2,3}\s?[가-힣]\s?\d{4}(?!\d)")
 
 
@@ -541,9 +570,14 @@ def find_merchant(lines):
             prev = lines[i - 1]
             if re.search(r"[가-힣A-Za-z]{2,}", prev) and not _HEADER_WORDS.search(prev) and not _MERCHANT_SKIP.search(prev):
                 return prev.strip(), 0.55
-    # 영문 영수증: 맨 위의 회사 이름 (Anthropic, PBC)
+    # 영문 영수증: 회사 이름 줄 (Anthropic, PBC / Foo Inc.)
+    for ln in lines[:30]:
+        if _BILL_TO.match(ln):
+            break
+        if len(ln) <= 50 and _EN_COMPANY.search(ln) and re.search(r"[A-Za-z가-힣]{2,}", ln):
+            return ln.strip(), 0.7
     for ln in lines[:6]:
-        if _HEADER_WORDS.search(ln) or re.search(r"\d{2,}", ln) or len(ln) > 40:
+        if _HEADER_WORDS.search(ln) or _EN_LABEL.match(ln) or re.search(r"\d{2,}", ln) or len(ln) > 40:
             continue
         if re.search(r"[A-Za-z가-힣]{2,}", ln):
             return ln.strip(), 0.5
@@ -626,6 +660,9 @@ def extract_from_text(text: str, base_conf: float = 1.0, today=None) -> ReceiptD
     d.set("card_company", cc, cap(c))
 
     d.approver_name = find_approver(lines)
+    bill = find_bill_to(lines)
+    if bill:
+        d.set("user", bill, cap(0.7))
     d.category = detect_category(text, merchant)
     d.confidence["category"] = cap(0.8)
     return d

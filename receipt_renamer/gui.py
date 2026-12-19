@@ -35,16 +35,33 @@ YELLOW = "#FFF4B8"
 ORANGE = "#FFC58A"
 TEXT = "#3A2230"
 
+# 한 행을 두 줄로: 옆으로 스크롤하지 않아도 모든 칸이 보이게 칸 두 개씩 위아래로 묶는다
 COLUMNS = [
-    ("status", "상태", 70), ("orig", "원본", 170), ("date", "결제일", 110),
-    ("user", "사용자", 80), ("amount", "금액", 170), ("merchant", "가맹점", 170), ("card", "카드끝번호", 85),
-    ("new", "새 파일명", 360),
+    ("status", "상태", 56, False), ("file", "원본 파일  →  새 파일명", 300, True),
+    ("when", "결제일 / 사용자", 116, False), ("money", "금액 / 가맹점", 190, True), ("card", "카드", 70, False),
 ]
+PREVIEW_MAX = 1600  # 미리보기용으로 미리 줄여 둔 사본의 긴 변(돋보기는 원본에서 자른다)
 
 FORM_FIELDS = [
     ("user", "사용자"), ("date", "결제일 (YYYYMMDD)"), ("amount", "금액"),
     ("merchant", "가맹점"), ("card_last4", "카드 끝번호"), ("category", "업종"),
 ]
+
+
+def _trim_margin(img, pad: int = 24):
+    """PDF처럼 흰 여백이 넓으면 내용 부분만 남긴다(미리보기·돋보기용). 사진은 그대로."""
+    from PIL import ImageChops, ImageOps
+    k = max(1, max(img.size) // 800)
+    g = ImageOps.grayscale(img.reduce(k) if k > 1 else img)
+    box = ImageChops.invert(g).point(lambda v: 255 if v > 25 else 0).getbbox()
+    if not box:
+        return img
+    x0, y0, x1, y1 = (v * k for v in box)
+    x0, y0 = max(0, x0 - pad), max(0, y0 - pad)
+    x1, y1 = min(img.width, x1 + pad), min(img.height, y1 + pad)
+    if (x1 - x0) * (y1 - y0) > img.width * img.height * 0.85:
+        return img
+    return img.crop((x0, y0, x1, y1))
 
 
 def _open_file(p: Path):
@@ -73,6 +90,9 @@ class App:
         self.queue: queue.Queue = queue.Queue()
         self.selected: ReceiptItem | None = None
         self.preview_src = None   # 원본 해상도 이미지
+        self._preview_small = None  # 화면용으로 줄인 사본
+        self._preview_key = None
+        self._preview_job = None
         self.preview_scale = 1.0
         self.preview_offset = (0, 0)
         self.zoom = float(self.settings.get("magnifier_zoom", 2.5))
@@ -106,7 +126,7 @@ class App:
         st.map("Accent.TButton", background=[("active", PINK_DEEP), ("disabled", "#C9BFC4")])
         st.configure("TRadiobutton", background=PINK)
         st.configure("TCheckbutton", background=PINK)
-        st.configure("Treeview", rowheight=26, fieldbackground="white", background="white")
+        st.configure("Treeview", rowheight=46, fieldbackground="white", background="white")
         st.configure("Treeview.Heading", background=PINK, font=(font[0], 10, "bold"))
         st.map("Treeview", background=[("selected", PINK_DARK)], foreground=[("selected", "white")])
         st.configure("Warn.TLabel", foreground="#C05000", background=PINK_LIGHT)
@@ -171,21 +191,21 @@ class App:
 
         pane = ttk.PanedWindow(self.root, orient="horizontal")
         pane.pack(fill="both", expand=True, padx=6, pady=6)
+        # 처음 열 때 왼쪽 목록을 넓게(약 62%): 새 파일명이 잘리지 않게
+        self.root.after(150, lambda: pane.sashpos(0, int(pane.winfo_width() * 0.64)))
 
         left = ttk.Frame(pane)
         pane.add(left, weight=3)
         self.tree = ttk.Treeview(left, columns=[c[0] for c in COLUMNS], show="headings", selectmode="browse")
-        for key, title, w in COLUMNS:
-            self.tree.heading(key, text=title)
-            self.tree.column(key, width=w, anchor="w", stretch=key in ("new", "merchant", "orig"))
+        for key, title, w, stretch in COLUMNS:
+            self.tree.heading(key, text=title, anchor="w")
+            self.tree.column(key, width=w, minwidth=w if not stretch else 120, anchor="w", stretch=stretch)
         self.tree.tag_configure("review", background=YELLOW)
         self.tree.tag_configure("fail", background=ORANGE)
         vs = ttk.Scrollbar(left, orient="vertical", command=self.tree.yview)
-        hs = ttk.Scrollbar(left, orient="horizontal", command=self.tree.xview)
-        self.tree.configure(yscrollcommand=vs.set, xscrollcommand=hs.set)
+        self.tree.configure(yscrollcommand=vs.set)
         self.tree.grid(row=0, column=0, sticky="nsew")
         vs.grid(row=0, column=1, sticky="ns")
-        hs.grid(row=1, column=0, sticky="ew")
         left.rowconfigure(0, weight=1)
         left.columnconfigure(0, weight=1)
         self.tree.bind("<<TreeviewSelect>>", self._on_select)
@@ -198,14 +218,19 @@ class App:
         pane.add(right, weight=2)
         self.canvas = tk.Canvas(right, bg="white", highlightthickness=1, highlightbackground=PINK_DARK, height=260)
         self.canvas.pack(fill="both", expand=True)
-        self.canvas.bind("<Configure>", lambda e: self._draw_preview())
+        self.canvas.bind("<Configure>", lambda e: self._schedule_preview())
+        self.canvas.bind("<Double-Button-1>", lambda e: self.open_original())
         self.canvas.bind("<Motion>", self._magnify)
         self.canvas.bind("<Leave>", lambda e: self.canvas.delete("mag"))
         self.canvas.bind("<MouseWheel>", self._wheel)
         self.canvas.bind("<Button-4>", lambda e: self._wheel(e, 120))
         self.canvas.bind("<Button-5>", lambda e: self._wheel(e, -120))
-        self.mag_label = ttk.Label(right, text=f"돋보기: 마우스를 올리면 확대, 휠로 배율 조절 ({self.zoom:.1f}배)")
-        self.mag_label.pack(anchor="w", pady=(2, 6))
+        pbar = ttk.Frame(right)
+        pbar.pack(fill="x", pady=(2, 6))
+        self.mag_label = ttk.Label(pbar, text=f"돋보기 {self.zoom:.1f}배 · 휠로 조절 · 더블클릭: 원본")
+        self.mag_label.pack(side="left")
+        ttk.Button(pbar, text="원본 열기", command=self.open_original).pack(side="right")
+        ttk.Button(pbar, text="⟳ 회전", command=self.rotate_preview).pack(side="right", padx=(0, 4))
 
         form = ttk.Frame(right)
         form.pack(fill="x")
@@ -303,9 +328,11 @@ class App:
             from .normalize import net_amount
             amt = format_amount(net_amount(d), d.currency) + " (VAT제외)"
         date = f"{d.date[:4]}-{d.date[4:6]}-{d.date[6:]}" if len(d.date) == 8 else d.date
-        return (it.status, it.display_name, w("date", date),
-                w("user", d.user), w("amount", amt), w("merchant", d.merchant), w("card_last4", d.card_last4),
-                it.new_name if it.status in ("완료", "적용됨") else "")
+        new = it.new_name if it.status in ("완료", "적용됨") else (it.error[:40] if it.error else "")
+        two = lambda a, b: f"{a}\n{b}"  # noqa: E731
+        return (it.status, two(it.display_name, ("→ " + new) if it.new_name and new == it.new_name else new),
+                two(w("date", date), w("user", d.user)), two(w("amount", amt), w("merchant", d.merchant)),
+                w("card_last4", d.card_last4))
 
     def refresh_table(self):
         preview_names([i for i in self.items if i.status in ("완료", "적용됨")], self.template_var.get())
@@ -340,7 +367,7 @@ class App:
             for other in self.items:  # 같은 이름 _2 처리로 다른 행도 바뀔 수 있음
                 oid = str(self.items.index(other))
                 if other is not it and self.tree.exists(oid):
-                    self.tree.set(oid, "new", other.new_name if other.status in ("완료", "적용됨") else "")
+                    self.tree.set(oid, "file", self._row_values(other)[1])
         else:
             self.refresh_table()
 
@@ -364,16 +391,14 @@ class App:
             self.form_warn[k].configure(text="")
         self.new_name_label.configure(text="")
         self.error_label.configure(text="")
-        self.preview_src = None
+        self._set_preview(None)
         if not it:
-            self._draw_preview()
             return
         self._fill_form(it)
         try:
-            self.preview_src = loader.item_image(it)
+            self._set_preview(loader.item_image(it))
         except Exception as e:
             self.error_label.configure(text=f"미리보기를 열 수 없습니다: {e}")
-        self._draw_preview()
 
     def _fill_form(self, it):
         d = it.data
@@ -467,19 +492,58 @@ class App:
             self.refresh_table()
 
     # ------------------------------------------------------------ 미리보기·돋보기
+    def _set_preview(self, img):
+        """원본은 돋보기용으로 두고, 화면용으로 줄인 사본을 한 번만 만든다(큰 사진도 빠르게)."""
+        if img is not None:
+            img = _trim_margin(img)
+        self.preview_src = img
+        self._preview_small = None
+        self._preview_key = None
+        if img is not None:
+            from PIL import Image
+            k = min(1.0, PREVIEW_MAX / max(img.width, img.height))
+            self._preview_small = img if k >= 1 else img.resize(
+                (max(1, int(img.width * k)), max(1, int(img.height * k))), Image.LANCZOS, reducing_gap=2.0)
+        self._draw_preview()
+
+    def rotate_preview(self):
+        if self.preview_src is None:
+            return
+        from PIL import Image
+        self._set_preview(self.preview_src.transpose(Image.Transpose.ROTATE_270))
+
+    def open_original(self):
+        it = self.selected
+        if it and it.path.exists():
+            _open_file(it.path)
+
+    def _schedule_preview(self):
+        # 창 크기를 끄는 동안 여러 번 그리지 않도록 잠깐 모았다가 한 번만
+        if getattr(self, "_preview_job", None):
+            self.root.after_cancel(self._preview_job)
+        self._preview_job = self.root.after(80, self._draw_preview)
+
     def _draw_preview(self):
+        self._preview_job = None
         self.canvas.delete("all")
         cw, ch = max(self.canvas.winfo_width(), 10), max(self.canvas.winfo_height(), 10)
         if self.preview_src is None:
             self.canvas.create_text(cw // 2, ch // 2, text="미리보기", fill=PINK_DARK)
             return
-        from PIL import ImageTk
+        from PIL import Image, ImageTk
         img = self.preview_src
-        s = min(cw / img.width, ch / img.height, 1.0)
+        small = self._preview_small or img
+        pad = 8
+        s = min((cw - pad) / img.width, (ch - pad) / img.height, 2.0)  # 작은 이미지는 2배까지 키운다
         self.preview_scale = s
-        disp = img.resize((max(1, int(img.width * s)), max(1, int(img.height * s))))
-        self._tk_img = ImageTk.PhotoImage(disp)
-        ox, oy = (cw - disp.width) // 2, (ch - disp.height) // 2
+        size = (max(1, int(img.width * s)), max(1, int(img.height * s)))
+        if self._preview_key != size:
+            disp = small.resize(size, Image.LANCZOS, reducing_gap=2.0)
+            self._tk_img = ImageTk.PhotoImage(disp)
+            self._preview_key = size
+        disp = self._tk_img
+        disp_w, disp_h = disp.width(), disp.height()
+        ox, oy = (cw - disp_w) // 2, (ch - disp_h) // 2
         self.preview_offset = (ox, oy)
         self.canvas.create_image(ox, oy, image=self._tk_img, anchor="nw")
 
@@ -510,7 +574,7 @@ class App:
         d = delta if delta is not None else e.delta
         self.zoom = min(8.0, max(1.5, self.zoom + (0.5 if d > 0 else -0.5)))
         self.settings["magnifier_zoom"] = self.zoom
-        self.mag_label.configure(text=f"돋보기: 마우스를 올리면 확대, 휠로 배율 조절 ({self.zoom:.1f}배)")
+        self.mag_label.configure(text=f"돋보기 {self.zoom:.1f}배 · 휠로 조절 · 더블클릭: 원본")
         self._magnify(e)
 
     # ------------------------------------------------------------ 추출

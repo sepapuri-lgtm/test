@@ -2,6 +2,8 @@
 
 **Windows 프로그램 받기:** https://github.com/sepapuri-lgtm/test/releases/latest — 로그인 없이 `ReceiptRenamer-v버전.exe`(예: `ReceiptRenamer-v1.1.0.exe`)를 누르면 받아집니다. 버전 없는 이름의 고정 주소도 계속 씁니다: https://github.com/sepapuri-lgtm/test/releases/latest/download/ReceiptRenamer.exe
 
+**자동 업데이트(v1.3.0부터):** 프로그램을 켜면 새 버전이 있는지 확인하고 "지금 업데이트할까요?"를 묻습니다. [예]를 누르면 같은 폴더에 `ReceiptRenamer-v새버전.exe`를 내려받고, 프로그램을 다시 시작하면서 옛 파일을 지웁니다. 오른쪽 아래 버전 글자를 누르면 바로 확인합니다.
+
 카드 영수증 이미지(JPG·PNG·HEIC·WEBP·BMP)와 PDF를 읽어 **사용자·결제일·금액·가맹점**을 추출하고,
 `20261007_홍길동_₩45,000_스타벅스.jpg` 같은 이름으로 일괄 정리하는 Windows 데스크톱 프로그램입니다.
 해외 결제는 `20260904_김민배_$22.00_Anthropic.pdf`처럼 결제 통화를 그대로 씁니다.

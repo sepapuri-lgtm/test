@@ -5,11 +5,12 @@ import os
 import queue
 import subprocess
 import sys
+import threading
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
-from . import APP_NAME, ai, loader, ocr, version_text
+from . import APP_NAME, ai, loader, ocr, updater, version_text
 from .config import (DEFAULT_TEMPLATE, get_api_key, load_mapping, load_settings, mapping_to_text,
                      parse_mapping_text, save_mapping, save_settings, upsert_mapping)
 from .extractor import BatchRunner, choose_engine, finish
@@ -267,7 +268,12 @@ class App:
         self.status = tk.StringVar(value="영수증을 끌어다 놓거나 [파일 추가]/[폴더 추가]를 누르세요.")
         sbar = tk.Frame(self.root, bg=PINK)
         sbar.pack(fill="x", side="bottom")
-        tk.Label(sbar, text=version_text(), anchor="e", bg=PINK, fg=PINK_DEEP, padx=8).pack(side="right")  # 버전
+        self.version_label = tk.Label(sbar, text=version_text(), anchor="e", bg=PINK, fg=PINK_DEEP, padx=8,
+                                      cursor="hand2")  # 버전: 누르면 업데이트 확인
+        self.version_label.pack(side="right")
+        self.version_label.bind("<Button-1>", lambda e: self.check_update(manual=True))
+        if self.settings.get("auto_update_check", True):
+            self.root.after(1500, lambda: self.check_update(manual=False))
         tk.Label(sbar, textvariable=self.status, anchor="w", bg=PINK, fg=TEXT, padx=8).pack(side="left", fill="x", expand=True)
 
     # ------------------------------------------------------------ 입력
@@ -866,7 +872,93 @@ class App:
         ttk.Button(b, text="연결 테스트", command=test).pack(side="left", padx=4)
         ttk.Button(b, text="저장", style="Accent.TButton", command=save).pack(side="left")
 
+    # ------------------------------------------------------------ 업데이트
+    def _in_thread(self, work, done):
+        """work()를 뒤에서 돌리고 끝나면 화면 스레드에서 done(결과, 오류)."""
+        box = {}
+
+        def run():
+            try:
+                box["r"] = work()
+            except Exception as e:  # 네트워크 오류 등
+                box["e"] = e
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+
+        def wait():
+            if t.is_alive():
+                self.root.after(200, wait)
+            else:
+                done(box.get("r"), box.get("e"))
+        self.root.after(200, wait)
+
+    def check_update(self, manual: bool):
+        if getattr(self, "_updating", False):
+            return
+        if manual:
+            self.status.set("새 버전을 확인하는 중…")
+
+        def done(info, err):
+            if err:
+                if manual:
+                    messagebox.showwarning(APP_NAME, f"새 버전을 확인하지 못했습니다(인터넷 연결 확인).\n{err}")
+                return
+            if not info:
+                if manual:
+                    self.status.set(f"최신 버전입니다 ({version_text()}).")
+                return
+            self.version_label.configure(text=f"{version_text()}  ▶ 새 버전 v{info['version']}", fg="#C0392B")
+            if not updater.can_self_update():
+                if manual:
+                    messagebox.showinfo(APP_NAME, f"새 버전 v{info['version']}이 있습니다.\n{info['url']}")
+                return
+            mb = info["size"] / 1e6
+            if messagebox.askyesno(APP_NAME, f"새 버전 v{info['version']}이 나왔습니다. (지금 v{updater.VERSION})\n"
+                                   f"{info['notes']}\n\n지금 업데이트할까요? (약 {mb:.0f}MB 내려받기)"):
+                self._do_update(info)
+        self._in_thread(updater.check, done)
+
+    def _do_update(self, info):
+        self._updating = True
+        dest_dir = updater.target_dir()
+        prog = {"t": ""}
+
+        def progress(done_b, total):
+            prog["t"] = f"새 버전 내려받는 중… {done_b * 100 // total}%" if total else f"새 버전 내려받는 중… {done_b // 1_000_000}MB"
+
+        def tick():
+            if self._updating:
+                if prog["t"]:
+                    self.status.set(prog["t"])
+                self.root.after(300, tick)
+        tick()
+
+        def done(path, err):
+            self._updating = False
+            if err:
+                self.status.set("업데이트 실패")
+                messagebox.showerror(APP_NAME, f"업데이트하지 못했습니다.\n{err}")
+                return
+            self.status.set(f"v{info['version']} 준비 완료")
+            if self.runner:
+                messagebox.showinfo(APP_NAME, "추출이 끝난 뒤 프로그램을 닫으면 새 버전으로 바뀝니다.")
+                self._pending_swap = path
+                return
+            if messagebox.askyesno(APP_NAME, f"v{info['version']}을 내려받았습니다.\n{path}\n\n"
+                                   "지금 프로그램을 다시 시작할까요?\n(아니요: 다음에 닫을 때 바뀝니다)"):
+                updater.launch_swap(path)
+                self._on_close()
+            else:
+                self._pending_swap = path
+        self._in_thread(lambda: updater.download(info, dest_dir, progress), done)
+
     def _on_close(self):
+        if getattr(self, "_pending_swap", None) and not getattr(self, "_swap_started", False):
+            self._swap_started = True
+            try:
+                updater.launch_swap(self._pending_swap)
+            except OSError:
+                pass
         if self.runner:
             self.runner.cancel.set()
         self.settings["template"] = self.template_var.get()

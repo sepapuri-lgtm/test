@@ -20,6 +20,10 @@ jobs:
           pip install -r requirements.txt pyinstaller pytest
       - name: 테스트
         run: python -m pytest -q
+      - name: 자동 업데이트 바꾸기 시험 (한글 폴더에서 옛 exe 지우고 새 버전 실행)
+        env:
+          PYTHONIOENCODING: utf-8
+        run: python tools/test_swap.py
       - name: 자가 점검 (참고용 - 러너에 한국어 OCR 언어 팩이 없으면 OCR 항목은 실패로 표시됨)
         run: |
           python -m receipt_renamer --selftest

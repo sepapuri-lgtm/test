@@ -43,6 +43,7 @@ class ReceiptData:
     category: str = "기타"     # 기타 / 숙박 / 음식점
     supply_amount: Optional[float] = None  # 영수증에 찍힌 공급가액(있으면)
     approver_name: str = ""   # 결재자·서명 칸에서 읽은 사람 이름
+    biz_nos: list = field(default_factory=list)  # 읽은 사업자등록번호(숫자 10자리), 많이 읽힌 순
     user_source: str = ""     # manual / approver / mapping / receipt / nocard
     confidence: dict = field(default_factory=dict)
     raw_text: str = ""

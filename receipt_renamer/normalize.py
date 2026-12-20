@@ -50,6 +50,30 @@ def clean_merchant(name: str) -> str:
     return s
 
 
+_BIZ_NO = re.compile(r"(?<![\w-])(\d{3})\s?-\s?(\d{2})\s?-\s?(\d{5})(?!\d)")
+_BIZ_NO_PLAIN = re.compile(r"사\s*업\s*자[^\d\n]{0,12}(\d{10})(?!\d)")
+
+
+def biz_nos_of(text: str) -> list[str]:
+    """글에서 읽은 사업자등록번호(숫자 10자리), 많이 나온 순(여러 번 판독한 글이면 맞게 읽힌 번호가 앞)."""
+    cnt: dict[str, int] = {}
+    for m in _BIZ_NO.finditer(text or ""):
+        n = "".join(m.groups())
+        cnt[n] = cnt.get(n, 0) + 1
+    for m in _BIZ_NO_PLAIN.finditer(text or ""):
+        cnt[m.group(1)] = cnt.get(m.group(1), 0) + 1
+    return [n for n, _ in sorted(cnt.items(), key=lambda kv: -kv[1])]
+
+
+def biz_lookup(nos: list[str], biz_map: dict) -> str:
+    for n in nos:
+        if n in biz_map:
+            return biz_map[n]
+    # OCR이 한 자리 틀리게 읽은 번호(450-81-03511): 사전의 한 곳과만 한 자리 다르면 그 가게
+    near = {v for n in nos for k, v in biz_map.items() if len(k) == len(n) and sum(a != b for a, b in zip(k, n)) == 1}
+    return near.pop() if len(near) == 1 else ""
+
+
 # ------------------------------------------------------------------ 사용자
 
 def _match_last4(pattern: str, last4: str) -> Optional[bool]:

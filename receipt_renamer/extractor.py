@@ -6,9 +6,9 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional
 
 from . import ai, loader, ocr
-from .config import AI_ENABLED, MappingEntry, get_api_key
+from .config import AI_ENABLED, MappingEntry, get_api_key, load_biz_map
 from .models import ReceiptData, ReceiptItem
-from .normalize import resolve_user, validate
+from .normalize import biz_lookup, biz_nos_of, resolve_user, validate
 from .rules import extract_from_text
 
 TEXT_PDF_CONF = 0.9
@@ -39,8 +39,18 @@ def extract_data(item: ReceiptItem, settings: dict) -> ReceiptData:
     return ocr.extract(loader.item_image(item))
 
 
-def finish(item: ReceiptItem, mapping: list[MappingEntry], fuzzy: bool = False) -> None:
-    validate(item.data)
+def finish(item: ReceiptItem, mapping: list[MappingEntry], fuzzy: bool = False, biz_map: dict | None = None) -> None:
+    d = item.data
+    if not d.biz_nos:
+        d.biz_nos = biz_nos_of(d.raw_text)
+    if "merchant" not in item.manual and d.biz_nos:
+        try:
+            name = biz_lookup(d.biz_nos, biz_map if biz_map is not None else load_biz_map())
+        except OSError:
+            name = ""
+        if name:
+            d.set("merchant", name, max(d.conf("merchant"), 0.9))
+    validate(d)
     resolve_user(item, mapping, fuzzy)
 
 

@@ -11,7 +11,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from . import APP_NAME, ai, loader, ocr, updater, version_text
-from .config import (AI_ENABLED, DEFAULT_TEMPLATE, get_api_key, load_mapping, load_settings, mapping_to_text,
+from .config import (AI_ENABLED, DEFAULT_TEMPLATE, get_api_key, save_biz_name, load_mapping, load_settings, mapping_to_text,
                      parse_mapping_text, save_mapping, save_settings, upsert_mapping)
 from .extractor import BatchRunner, choose_engine, finish
 from .models import CATEGORIES, ReceiptItem
@@ -510,6 +510,15 @@ class App:
         if key == "user":
             d.user_source = "manual"
             self._propagate_user(it)
+        if key == "merchant" and new and d.biz_nos:  # 다음에 같은 사업자번호 영수증은 이 이름으로
+            try:
+                save_biz_name(d.biz_nos[0], new)
+            except OSError:
+                pass
+            for o in self.items:
+                if o is not it and "merchant" not in o.manual and d.biz_nos[0] in o.data.biz_nos:
+                    finish(o, self.mapping)
+                    self._update_row(o)
         if key in ("card_last4", "card_first4") and "user" not in it.manual:  # 카드번호를 고치면 사용자도 다시 정한다
             finish(it, self.mapping)
         self._update_row(it)

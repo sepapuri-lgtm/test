@@ -300,3 +300,23 @@ def test_biz_number_label_line_is_not_merchant():
     assert extract_from_text(t).merchant == "쿠우쿠우 일산호수점"
     t = "영 수 증\n받을금액 75,800\n사업자 번호 : 458-81-03511\n"
     assert "번호" not in extract_from_text(t).merchant
+
+
+def test_merchant_from_business_number(tmp_path, monkeypatch):
+    from pathlib import Path
+    from receipt_renamer import config
+    from receipt_renamer.extractor import finish
+    from receipt_renamer.models import ReceiptItem
+    from receipt_renamer.rules import extract_from_text
+    monkeypatch.setattr(config, "app_dir", lambda: tmp_path)
+    # 상호 줄이 깨져 읽히고, 아래 '사업자 번호' 줄만 읽힌 OCR 글(한 판독은 번호를 한 자리 틀림)
+    text = ("영 수 증\nal 323% 일산호수절/ 458-81-03511\n받을금액 75,800\n승인일시 : 2026-12-19 12:41\n"
+            "A 자 번호 : 458-81-03511 / 하나카드\nA 자 번호 : 450-81-03511\n")
+    it = ReceiptItem(Path("r.jpg"), data=extract_from_text(text, 0.6))
+    finish(it, [])
+    assert it.data.merchant == "쿠우쿠우 일산호수점"
+    assert it.data.biz_nos[0] == "4588103511"
+    config.save_biz_name("4588103511", "쿠우쿠우 테스트점")  # 사용자가 고치면 다음부터 그 이름
+    it2 = ReceiptItem(Path("r2.jpg"), data=extract_from_text(text, 0.6))
+    finish(it2, [])
+    assert it2.data.merchant == "쿠우쿠우 테스트점"

@@ -673,18 +673,20 @@ function cleanMerchantLine(line) {  // 상호 줄 앞의 회사 표기('수식�
   while (tokens.length > 1 && /[가-힣]/.test(tokens.join(" ")) && !/[가-힣]/.test(tokens[tokens.length - 1])) tokens = tokens.slice(0, -1);  // 뒤의 잡글자('… Eh Ea')
   for (let i = 0; i < tokens.length - 1; i++)  // 마지막 낱말은 상호 자체일 수 있어(OO여행사) 떼지 않는다
     if (tokens[i].endsWith("사") || tokens[i].includes("(주)") || tokens[i].includes("㈜")) { tokens = tokens.slice(i + 1); break; }
-  const name = tokens.join(" ").replace(/^[\s~\-.,:;|'"`]+|[\s~\-.,:;|'"`]+$/g, "").replace(/^\(주\)|^㈜|\(주\)$|㈜$/g, "").trim();
+  const name = tokens.join(" ").replace(/^[\s~\-.,:;|'"`/\\]+|[\s~\-.,:;|'"`/\\]+$/g, "").replace(/^\(주\)|^㈜|\(주\)$|㈜$/g, "").trim();
   // 한글 2자 이상이거나 영문 3자 이상이어야 상호로 본다(OCR 잡글자 'es' 같은 것은 버린다).
   // '(인천동춘점)'처럼 괄호로 시작하면 상호를 못 읽고 지점명만 남은 것이라 버린다
   if (name.startsWith("(") || (name.replace(/[^가-힣]/g, "").length < 2 && name.replace(/[^A-Za-z]/g, "").length < 3) || !/^[가-힣A-Za-z0-9&()·.\- ]+$/.test(name)) return "";
-  return fixMerchantWords(name);
+  return fixMerchantWords(name).replace(/([가-힣]{2,})[절잠젇]$/, "$1점");  // 지점명 끝 '점'을 '절'로 읽은 경우('일산호수절')
 }
 // 사업자등록번호와 같은 줄 왼쪽, 번호가 줄 맨 앞이면 바로 윗줄('백소정(인천동춘점)' ↵ '560-31-01562 TEL:…')
 function bizLineMerchant(text) {
   const lines = text.split("\n").filter(l => l.trim());
   for (let n = 0; n < lines.length; n++) {
     const m = lines[n].match(R.bizNo); if (!m) continue;
-    const before = lines[n].slice(0, m.index), name = cleanMerchantLine(before) || (n && !before.trim() && /TEL|전화|대표/i.test(lines[n].slice(m.index + m[0].length)) ? cleanMerchantLine(lines[n - 1]) : "");  // 윗줄은 '번호 TEL:…' 머리일 때만
+    const before = lines[n].slice(0, m.index);
+    if (/번\s*호|사\s*업|등\s*록|자\s*번|[:：]/.test(before)) continue;  // '사업자 번호 : 458-…' 같은 항목 줄은 상호가 아니다
+    const name = cleanMerchantLine(before) || (n && !before.trim() && /TEL|전화|대표/i.test(lines[n].slice(m.index + m[0].length)) ? cleanMerchantLine(lines[n - 1]) : "");  // 윗줄은 '번호 TEL:…' 머리일 때만
     if (name) return name;
   }
   return "";

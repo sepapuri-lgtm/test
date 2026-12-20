@@ -567,12 +567,17 @@ def find_merchant(lines):
     # 매출전표 상호 줄: 사업자등록번호 왼쪽
     for ln in lines:
         m = re.search(r"^(.{2,30}?)\s+\d{3}-\d{2}-\d{5}", ln)
+        # '사업자 번호 : 458-81-03511' 같은 항목 줄은 상호가 아니다
+        if m and re.search(r"번\s*호|사\s*업|등\s*록|[:：]", m.group(1)):
+            continue
         if m and not _HEADER_WORDS.search(m.group(1)):
             return m.group(1).strip(), 0.6
     for i, ln in enumerate(lines):
-        if re.search(r"\d{3}-\d{2}-\d{5}", ln) and i > 0:
+        # 번호가 줄 맨 앞일 때만 윗줄을 상호로 본다(상호 ↵ 123-45-67890)
+        if re.match(r"\s*\d{3}-\d{2}-\d{5}", ln) and i > 0:
             prev = lines[i - 1]
-            if re.search(r"[가-힣A-Za-z]{2,}", prev) and not _HEADER_WORDS.search(prev) and not _MERCHANT_SKIP.search(prev):
+            if re.search(r"[가-힣A-Za-z]{2,}", prev) and not _HEADER_WORDS.search(prev) and not _MERCHANT_SKIP.search(prev) \
+                    and not re.search(r"[:：]|대\s*표|번\s*호", prev):
                 return prev.strip(), 0.55
     # 영문 영수증: 회사 이름 줄 (Anthropic, PBC / Foo Inc.)
     for ln in lines[:30]:
@@ -581,7 +586,7 @@ def find_merchant(lines):
         if len(ln) <= 50 and _EN_COMPANY.search(ln) and re.search(r"[A-Za-z가-힣]{2,}", ln):
             return ln.strip(), 0.7
     for ln in lines[:6]:
-        if _HEADER_WORDS.search(ln) or _EN_LABEL.match(ln) or re.search(r"\d{2,}", ln) or len(ln) > 40:
+        if _HEADER_WORDS.search(ln) or _EN_LABEL.match(ln) or re.search(r"\d{2,}|[:：]", ln) or len(ln) > 40:
             continue
         if re.search(r"[A-Za-z가-힣]{2,}", ln):
             return ln.strip(), 0.5

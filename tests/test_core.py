@@ -292,3 +292,11 @@ def test_ocr_garbled_personal_taxi_any_jamo():
     assert clean_merchant("ㅋH인택Al") == "개인택시"
     assert clean_merchant("\u110fH인택Äl") == "개인택시"
     assert clean_merchant("신인택배") == "신인택배"
+
+
+def test_biz_number_label_line_is_not_merchant():
+    from receipt_renamer.rules import extract_from_text
+    t = "영 수 증\n쿠우쿠우 일산호수점 458-81-03511\n받을금액 75,800\n사업자 번호 : 458-81-03511\n"
+    assert extract_from_text(t).merchant == "쿠우쿠우 일산호수점"
+    t = "영 수 증\n받을금액 75,800\n사업자 번호 : 458-81-03511\n"
+    assert "번호" not in extract_from_text(t).merchant

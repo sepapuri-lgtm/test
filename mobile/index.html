@@ -706,12 +706,14 @@ function vatTotal(text) {  // 공급가액 + 부가세 = 합계인 세 금액이
   return null;
 }
 // 택시 미터기 '요금총액(Total Fare)': 같은 줄 뒤나 아래 두 줄 안의 첫 금액(통행료 줄은 건너뛴다)
-const TOLL = /통\s*행|toll/i;  // OCR이 '통행무'처럼 읽기도 한다
-const NOT_TOTAL = /통\s*행|toll|할\s*증|surcharge/i;
+const TOLL = /통\s*행|통\s*[앰앵]|toll|\(\s*[lI|]o[lI|]{2}s\s*\)/i;  // OCR이 '통행무', '통앰묘', '(lolls)'처럼 읽기도 한다
+const NOT_TOTAL = /통\s*행|통\s*[앰앵]|toll|\(\s*[lI|]o[lI|]{2}s\s*\)|할\s*증|surcharge/i;
+// '요금총액(Total Fare)': OCR이 '요금종예(10601 Fare)', '으고농에(10802 Fare)'처럼 깨뜨려도 알아본다
+const FARE_LABEL_RE = /요\s*금\s*[총종]\s*[액역엑예왜에애익]|T[o0]t[ao0]l\s*F|[(（][^()\n]{0,8}\bF[ao]re\s*[)）]/i;
 function fareTotalOf(text) {
   const lines = text.split("\n");
   for (let n = 0; n < lines.length; n++) {
-    const m = lines[n].match(/요\s*금\s*[총종]\s*[액역엑]|Total\s*Fa/i); if (!m) continue;
+    const m = lines[n].match(FARE_LABEL_RE); if (!m) continue;
     for (const l of [lines[n].slice(m.index + m[0].length), lines[n + 1] || ""]) {  // 같은 줄이나 바로 아래 줄만
       if (l !== lines[n].slice(m.index + m[0].length) && NOT_TOTAL.test(l)) continue;
       const g = l.match(/(?<![\d,])(\d{1,3}(?:,\d{3})+)/); if (g) return +g[1].replace(/,/g, "");  // '35,8008'('원'을 8로 읽음) → 35,800
@@ -720,7 +722,7 @@ function fareTotalOf(text) {
   return null;
 }
 // 큰 글씨 요금총액을 못 읽었을 때: 'Total Fare' 줄부터 다음 줄 전까지만 잘라 2배로 키우고 숫자만 다시 읽는다
-const FARE_LABEL = /Total\s*F|요\s*금\s*[총종]\s*[액역엑]/i;
+const FARE_LABEL = FARE_LABEL_RE;
 async function readFareBox(worker, src, data, tolls) {
   const lines = data?.lines || [], i = lines.findIndex(l => FARE_LABEL.test(l.text || ""));
   if (i < 0 || !lines[i].bbox) return null;
@@ -871,7 +873,7 @@ async function ocrExtractOne(it, signal) {
   it.raw = it.text ? [it.text] : [];
   if (it.text) d = ruleExtract(it.text);  // 텍스트 PDF는 OCR보다 정확한 글자를 그대로 쓴다
   else {
-    const worker = await getOcr(), votes = new Map(), timeVotes = new Map(), first4Reads = new Set(), tollSeen = new Set(), boxVals = new Set();
+    const worker = await getOcr(), votes = new Map(), timeVotes = new Map(), dateVotes = new Map(), first4Reads = new Set(), tollSeen = new Set(), boxVals = new Set();
     let meter = false;
     for (const v of ocrVariants(canvasOf(await loadImage(it.preview)))) {
       if (signal.aborted) throw { code: "cancelled" };
@@ -909,9 +911,12 @@ async function ocrExtractOne(it, signal) {
       for (const c of text.matchAll(/(?<![\d-])(\d{4})-\d{4}(?=[-\s])/g)) first4Reads.add(c[1]);
       const found = ruleExtract(text);
       if (found.time) timeVotes.set(found.time, (timeVotes.get(found.time) || 0) + 1);
+      if (found.date) dateVotes.set(found.date, (dateVotes.get(found.date) || 0) + 1);
       d = d ? mergeInto(d, found) : found;
+      if (dateVotes.size) d.date = bestDate(dateVotes);
       // 핵심 항목이 다 찼고, 금액이 항목명과 함께 읽혔거나 두 번 이상 같게 읽혔으면 더 보정하지 않는다
-      if (!missing(d) && sure(votes)) break;
+      // 날짜가 몇 해 전으로 읽혔으면('2026'을 '2006'으로) 더 읽어 본다
+      if (!missing(d) && sure(votes) && plausibleYear(d.date)) break;
     }
     if (timeVotes.size) d.time = [...timeVotes].sort((a, b) => b[1] - a[1])[0][0];  // 시각도 가장 많이 읽힌 값
     // 매핑표로 사용자를 못 찾을 때: 판독한 카드 앞 4자리가 매핑표의 앞 4자리 항목('4289****') 하나와 한 자리만 다르면
@@ -943,6 +948,11 @@ async function ocrExtractOne(it, signal) {
   }
   it.data = normalize(d, S.map);
   it.status = "완료"; it.error = it.note || ""; it.note = "";
+}
+// 날짜 표: 많이 읽힌 값. 같으면 올해에 가까운(미래가 아닌) 값 — 점 글씨에서 2026을 2006·2606으로 읽는 일이 잦다
+const plausibleYear = date => { const y = +String(date || "").slice(0, 4), now = new Date().getFullYear(); return y >= now - 3 && y <= now + 1; };
+function bestDate(dateVotes) {
+  return [...dateVotes].sort((a, b) => b[1] - a[1] || plausibleYear(b[0]) - plausibleYear(a[0]) || b[0].localeCompare(a[0]))[0][0];
 }
 const sure = votes => { const c = [...votes.values()].sort((a, b) => b - a); return c.length > 0 && c[0] >= 2 && (c.length === 1 || c[0] > c[1]); };
 // ---------------------------------------------------------------- 미리보기·돋보기·수정

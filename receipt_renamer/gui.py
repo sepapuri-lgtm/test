@@ -83,6 +83,14 @@ class App:
         self.root.title(f"{APP_NAME} {version_text()}")
         self.root.geometry("1400x860")
         self.root.minsize(1000, 600)
+        # 시작할 때 전체 화면(최대화)으로
+        try:
+            self.root.state("zoomed")  # Windows
+        except tk.TclError:
+            try:
+                self.root.attributes("-zoomed", True)  # Linux
+            except tk.TclError:
+                pass
         self.settings = load_settings()
         self.mapping = load_mapping()
         self.items: list[ReceiptItem] = []

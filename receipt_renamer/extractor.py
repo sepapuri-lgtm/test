@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional
 
 from . import ai, loader, ocr
-from .config import MappingEntry, get_api_key
+from .config import AI_ENABLED, MappingEntry, get_api_key
 from .models import ReceiptData, ReceiptItem
 from .normalize import resolve_user, validate
 from .rules import extract_from_text
@@ -16,7 +16,7 @@ TEXT_PDF_CONF = 0.9
 
 def choose_engine(settings: dict) -> str:
     """'ai' 또는 'offline'. API 키가 없거나 외부 전송에 동의하지 않으면 오프라인."""
-    if settings.get("engine") == "ai" and get_api_key(settings) and settings.get("ai_consent"):
+    if AI_ENABLED and settings.get("engine") == "ai" and get_api_key(settings) and settings.get("ai_consent"):
         return "ai"
     return "offline"
 

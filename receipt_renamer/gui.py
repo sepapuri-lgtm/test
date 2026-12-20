@@ -11,7 +11,7 @@ from pathlib import Path
 from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from . import APP_NAME, ai, loader, ocr, updater, version_text
-from .config import (DEFAULT_TEMPLATE, get_api_key, load_mapping, load_settings, mapping_to_text,
+from .config import (AI_ENABLED, DEFAULT_TEMPLATE, get_api_key, load_mapping, load_settings, mapping_to_text,
                      parse_mapping_text, save_mapping, save_settings, upsert_mapping)
 from .extractor import BatchRunner, choose_engine, finish
 from .models import CATEGORIES, ReceiptItem
@@ -140,9 +140,12 @@ class App:
         ttk.Button(top, text="목록 비우기", command=self.clear).pack(side="left", padx=2)
         ttk.Separator(top, orient="vertical").pack(side="left", fill="y", padx=8)
         ttk.Label(top, text="추출 방식", style="Bar.TLabel").pack(side="left")
+        if not AI_ENABLED:
+            self.settings["engine"] = "offline"
         self.engine_var = tk.StringVar(value=self.settings.get("engine", "offline"))
-        ttk.Radiobutton(top, text="AI (Claude)", value="ai", variable=self.engine_var,
-                        command=self._engine_changed).pack(side="left", padx=2)
+        ttk.Radiobutton(top, text="AI (Claude)" if AI_ENABLED else "AI (사용 안 함)", value="ai",
+                        variable=self.engine_var, command=self._engine_changed,
+                        state="normal" if AI_ENABLED else "disabled").pack(side="left", padx=2)
         ttk.Radiobutton(top, text="오프라인 OCR", value="offline", variable=self.engine_var,
                         command=self._engine_changed).pack(side="left", padx=2)
         ttk.Separator(top, orient="vertical").pack(side="left", fill="y", padx=8)
@@ -834,12 +837,14 @@ class App:
         f.pack(fill="both")
         ttk.Label(f, text="Claude API 키").grid(row=0, column=0, sticky="w")
         key_var = tk.StringVar(value=self.settings.get("api_key", ""))
-        ttk.Entry(f, textvariable=key_var, show="•", width=44).grid(row=0, column=1, padx=4, pady=3)
+        ai_state = "normal" if AI_ENABLED else "disabled"
+        ttk.Entry(f, textvariable=key_var, show="•", width=44, state=ai_state).grid(row=0, column=1, padx=4, pady=3)
         ttk.Label(f, text="모델").grid(row=1, column=0, sticky="w")
         model_var = tk.StringVar(value=self.settings.get("model") or ai.MODEL)
-        ttk.Entry(f, textvariable=model_var, width=44).grid(row=1, column=1, padx=4, pady=3)
+        ttk.Entry(f, textvariable=model_var, width=44, state=ai_state).grid(row=1, column=1, padx=4, pady=3)
         consent_var = tk.BooleanVar(value=bool(self.settings.get("ai_consent")))
-        ttk.Checkbutton(f, text="영수증을 Claude API로 보내는 것에 동의", variable=consent_var).grid(
+        ttk.Checkbutton(f, text="영수증을 Claude API로 보내는 것에 동의" + ("" if AI_ENABLED else " (AI 사용 안 함)"),
+                        variable=consent_var, state=ai_state).grid(
             row=2, column=1, sticky="w")
         keep_var = tk.BooleanVar(value=bool(self.settings.get("keep_dates")))
         ttk.Checkbutton(f, text="사본의 파일 날짜를 원본과 같게", variable=keep_var).grid(row=3, column=1, sticky="w")
@@ -869,7 +874,7 @@ class App:
 
         b = ttk.Frame(f)
         b.grid(row=6, column=0, columnspan=2, sticky="e", pady=(10, 0))
-        ttk.Button(b, text="연결 테스트", command=test).pack(side="left", padx=4)
+        ttk.Button(b, text="연결 테스트", command=test, state=ai_state).pack(side="left", padx=4)
         ttk.Button(b, text="저장", style="Accent.TButton", command=save).pack(side="left")
 
     # ------------------------------------------------------------ 업데이트

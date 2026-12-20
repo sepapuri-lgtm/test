@@ -196,7 +196,11 @@ class App:
         pane = ttk.PanedWindow(self.root, orient="horizontal")
         pane.pack(fill="both", expand=True, padx=6, pady=6)
         # 처음 열 때 왼쪽 목록을 넓게(약 62%): 새 파일명이 잘리지 않게
-        self.root.after(150, lambda: pane.sashpos(0, int(pane.winfo_width() * 0.64)))
+        # 창이 실제 크기로 그려진 뒤에 정한다(너무 일찍 정하면 너비가 0이라 왼쪽 창이 접혀 버림)
+        self._pane = pane
+        self._sash_done = False
+        pane.bind("<Configure>", lambda e: self._place_sash())
+        self.root.after(300, self._place_sash)
 
         left = ttk.Frame(pane)
         pane.add(left, weight=3)
@@ -278,6 +282,21 @@ class App:
         if self.settings.get("auto_update_check", True):
             self.root.after(1500, lambda: self.check_update(manual=False))
         tk.Label(sbar, textvariable=self.status, anchor="w", bg=PINK, fg=TEXT, padx=8).pack(side="left", fill="x", expand=True)
+
+    def _place_sash(self, tries: int = 0):
+        pane = self._pane
+        w = pane.winfo_width()
+        if w < 600:  # 아직 창이 다 그려지지 않음: 잠시 뒤 다시
+            if tries < 40:
+                self.root.after(100, lambda: self._place_sash(tries + 1))
+            return
+        if not self._sash_done:
+            pane.sashpos(0, int(w * 0.64))
+            self._sash_done = True
+            return
+        # 그 뒤로도 왼쪽 창이 너무 좁아지면(창 크기 바꾸기 등) 다시 넓힌다
+        if pane.sashpos(0) < w * 0.3:
+            pane.sashpos(0, int(w * 0.64))
 
     # ------------------------------------------------------------ 입력
     def _on_drop(self, event):

@@ -253,6 +253,7 @@ class App:
         self.mag_label = ttk.Label(pbar, text=f"돋보기 {self.zoom:.1f}배 · 휠로 조절 · 더블클릭: 원본")
         self.mag_label.pack(side="left")
         ttk.Button(pbar, text="원본 열기", command=self.open_original).pack(side="right")
+        ttk.Button(pbar, text="인식 글자 복사", command=self.copy_raw_text).pack(side="right", padx=(0, 4))
         ttk.Button(pbar, text="⟳ 회전", command=self.rotate_preview).pack(side="right", padx=(0, 4))
 
         form = ttk.Frame(right)
@@ -572,6 +573,16 @@ class App:
             return
         from PIL import Image
         self._set_preview(self.preview_src.transpose(Image.Transpose.ROTATE_270))
+
+    def copy_raw_text(self):
+        """OCR이 읽은 글자를 클립보드로(잘못 읽힌 영수증을 알려줄 때 붙여넣기)."""
+        it = self.selected
+        if not it or not it.data.raw_text:
+            messagebox.showinfo("인식 글자 복사", "먼저 영수증을 선택하고 추출하세요.", parent=self.root)
+            return
+        self.root.clipboard_clear()
+        self.root.clipboard_append(it.data.raw_text)
+        messagebox.showinfo("인식 글자 복사", "OCR이 읽은 글자를 복사했습니다. 붙여넣어 보내 주세요.", parent=self.root)
 
     def open_original(self):
         it = self.selected

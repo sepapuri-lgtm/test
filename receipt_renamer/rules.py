@@ -13,6 +13,28 @@ from .models import ReceiptData
 
 # ------------------------------------------------------------------ 공통
 
+_AMOUNT_ONLY = re.compile(r"^[-₩\\]?\s*\d{1,3}(?:,\d{3})+\s*\S?$|^\d{1,3}\s*원$")
+_LABEL_ONLY = re.compile(r"^[가-힣A-Za-z ()]{1,12}$")
+
+
+def _pair_label_values(lines: list[str]) -> list[str]:
+    """'판매금액/부가세/합계'가 몇 줄 이어지고 그다음 같은 수의 금액 줄이 이어지면(OCR이 왼쪽 칸과
+    오른쪽 칸을 따로 읽은 경우) 차례로 짝지어 '판매금액 51,819원'처럼 한 줄로 만든다."""
+    out, i = [], 0
+    while i < len(lines):
+        j = i
+        while j < len(lines) and _LABEL_ONLY.match(lines[j]) and re.search(r"금\s*액|세|계|가\s*액|합|total|vat|amount", lines[j], re.I):
+            j += 1
+        k = j - i
+        if k >= 2 and j + k <= len(lines) and all(_AMOUNT_ONLY.match(x) for x in lines[j:j + k]):
+            out.extend(f"{a} {b}" for a, b in zip(lines[i:j], lines[j:j + k]))
+            i = j + k
+            continue
+        out.append(lines[i])
+        i += 1
+    return out
+
+
 def _lines(text: str) -> list[str]:
     out = []
     for ln in text.replace("\r", "\n").split("\n"):
@@ -264,7 +286,8 @@ def _amounts_in(line, currency):
     return vals
 
 
-def _vat_triplet(all_amounts: list[float]) -> Optional[float]:
+def _vat_triplet(all_amounts: list[float], with_supply: bool = False):
+    """공급가액 a + 부가세 b(≈a의 10%) = 합계 c 인 세 금액이 있으면 합계(가장 큰 것)."""
     s = sorted(set(a for a in all_amounts if a > 0))
     best = None
     for a in s:
@@ -272,12 +295,25 @@ def _vat_triplet(all_amounts: list[float]) -> Optional[float]:
             if b >= a:
                 continue
             c = a + b
-            if c in s and abs(b - round(a / 10)) <= 1:
-                best = max(best or 0, c)
-    return best
+            if c in s and abs(b - round(a / 10)) <= 1 and (best is None or c > best[0]):
+                best = (c, a)
+    if with_supply:
+        return best
+    return best[0] if best else None
 
 
 def best_amount(lines, currency):
+    v, conf, supply = _best_amount(lines, currency)
+    if v and currency == "KRW" and (conf < 0.8 or v == supply):
+        # 합계 줄이 깨져 공급가를 골랐으면(부가세 줄에 그 10%가 있음) 합계 = 공급가 + 부가세
+        vats = [x for ln in lines if _VAT_LABEL.search(ln) for x in krw_amounts(ln)]
+        b = next((x for x in vats if 100 <= x < v and abs(v - 10 * x) <= 10), None)
+        if b is not None:
+            return v + b, 0.5, v
+    return v, conf, supply
+
+
+def _best_amount(lines, currency):
     text = "\n".join(lines)
     labelled = _labelled_amounts(lines, currency)
     all_amts = []
@@ -330,14 +366,16 @@ def best_amount(lines, currency):
         # 합계 항목이 여러 개면 가장 큰 값(최종 결제 합계)
         v = max(t[2] for t in pool)
         conf = 0.92 if strong else 0.8
-        trip = _vat_triplet(all_amts)
-        if trip and abs(trip - v) > 0.5 and trip > v:
-            conf = 0.7
+        trip = _vat_triplet(all_amts, True)
+        if trip and trip[0] > v + 0.5:
+            # 합계로 고른 값이 사실 공급가·부가세였다(항목명과 금액이 다른 줄로 읽힌 경우):
+            # 공급가 + 부가세 = 합계가 맞아떨어지는 금액이 더 믿을 만하다
+            return trip[0], 0.8, supply or trip[1]
         return v, conf, supply
 
-    trip = _vat_triplet(all_amts)
+    trip = _vat_triplet(all_amts, True)
     if trip:
-        return trip, 0.8, supply
+        return trip[0], 0.8, supply or trip[1]
     if all_amts:
         return max(all_amts), 0.55, supply
     return None, 0.0, supply
@@ -636,10 +674,13 @@ def extract_from_text(text: str, base_conf: float = 1.0, today=None) -> ReceiptD
     """텍스트에서 영수증 항목을 뽑는다. base_conf로 신뢰도 상한을 정한다(OCR은 0.6)."""
     # '57.000원'처럼 천 단위를 점으로 찍은 영수증: '원' 앞의 금액만 쉼표로 바꾼다(달러 소수점은 그대로)
     text = re.sub(r"(?<![\d.,])(\d{1,3}(?:\.\d{3})+)(?=\s*원)", lambda m: m.group(1).replace(".", ","), text)
+    if re.search(r"[가-힣]", text) and not re.search(r"[$€£]|USD|EUR", text):
+        # 한글 영수증에서 소수점 뒤 세 자리('57. 000', '51 . 819웜')는 천 단위: 원 글자가 깨지거나 빠져도
+        text = re.sub(r"(?<![\d.,:/-])(\d{1,3})\s?[.·]\s?(\d{3})(?![\d.,:])", r"\1,\2", text)
     # 가린 자리를 ※·%로 읽은 카드번호('4289-0993-*%***-258※')
     text = re.sub(r"[※＊✱✲]", "*", text)
     text = re.sub(r"(?<=\d{4}-\d{4}-)[*%#]{3,6}(?=-)", "****", text)
-    lines = _lines(text)
+    lines = _pair_label_values(_lines(text))
     d = ReceiptData(raw_text=text)
     cap = lambda c: min(c, base_conf) if c else 0.0  # noqa: E731
 

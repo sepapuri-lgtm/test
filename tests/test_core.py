@@ -356,3 +356,27 @@ def test_restaurant_vat_excluded_by_biz_number_and_mapping_258star():
     it2 = ReceiptItem(Path("y.jpg"), data=extract_from_text("쿠우쿠우 일산호수점\n합계 75,800원", 0.6))
     finish(it2, [], biz_map={}, biz_cat={})
     assert it2.data.category == "음식점" and net_amount(it2.data) == 75800 - round(75800 / 11)
+
+
+def test_dot_amount_ocr_variants():
+    """Windows OCR이 '57.000원'을 여러 모양으로 읽어도 합계 57,000원(공급가 51,819원)."""
+    from pathlib import Path
+    from receipt_renamer.extractor import finish
+    from receipt_renamer.models import ReceiptItem
+    from receipt_renamer.normalize import net_amount
+    from receipt_renamer.rules import extract_from_text
+    head = ("다슬기이야기\n128-12-31857\n경기 고양시 일산서구 주화로 210 우리프라자105.10 6호\n하나기업카드 신용승인\n"
+            "4289-0993-****-258* 2026/12/20 23:56:39\n승인번호 29105703 일시불\n")
+    variants = [
+        "판매금액 51. 819원\n부 가 세 5. 181원\n합 계 57. 000원",
+        "판매금액\n부 가 세\n합 계\n51 . 819원\n5 . 181원\n57 . 000원",
+        "판매금액 51.819웜\n부 가 세 5.181원\n합 계 57.000윈",
+        "판매금액 51.819\n부 가 세 5.181원\n합 계 57.000",
+        "판매금액\n부 가 세\n합 계\n51.819원\n5.181원\n57.000원",
+        "판매금액 51.819%\n부 가 세 5.181읨\n합 계 57.00O원",
+    ]
+    for v in variants:
+        it = ReceiptItem(Path("x.jpg"), data=extract_from_text(head + v, 0.6))
+        finish(it, [], biz_map={}, biz_cat={})
+        assert it.data.amount == 57000, v
+        assert net_amount(it.data) == 51819, v

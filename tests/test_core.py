@@ -380,3 +380,26 @@ def test_dot_amount_ocr_variants():
         finish(it, [], biz_map={}, biz_cat={})
         assert it.data.amount == 57000, v
         assert net_amount(it.data) == 51819, v
+
+
+def test_windows_ocr_garbled_dot_amounts():
+    """실제 Windows OCR 결과: 점 글씨 금액이 잡티와 함께 읽힘('51* ` 819년l', '5 “ 181원', '57 [갠00원1')."""
+    from pathlib import Path
+    from receipt_renamer.extractor import finish
+    from receipt_renamer.models import ReceiptItem
+    from receipt_renamer.normalize import net_amount
+    from receipt_renamer.rules import extract_from_text
+    reads = [
+        "128-12-31857\n하나기업카드“\n띈?매금액\n부가세\n묘스OI\n2026/12/20 23:56:`39\n263544280200 (0029)\n"
+        "51* ` 819년l\n5 “ 181원\n57 [갠00원1\n",
+        "128-12-31857\n띈?매금액 51* 819년l\n`\n부가세 5 181원\n“\n57 [갠00원1\n",
+        "128-12-31857\n2026/12/20 23:56:•39\n263544280200 (0029)\n51* . 819尋1\n5 “ 181년\n57 000휜1\n",
+    ]
+    for t in reads:
+        it = ReceiptItem(Path("x.jpg"), data=extract_from_text(t, 0.6))
+        finish(it, [], biz_map={}, biz_cat={"1281231857": "음식점"})
+        assert it.data.amount == 57000, t
+        assert net_amount(it.data) == 51819, t
+    # 주소·전화번호 숫자는 금액으로 바꾸지 않는다
+    it = ReceiptItem(Path("y.jpg"), data=extract_from_text("주화로 210 우리프라자105,10\n0319190057\n합계 12,000원", 0.6))
+    assert it.data.amount == 12000

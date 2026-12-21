@@ -304,10 +304,19 @@ def _vat_triplet(all_amounts: list[float], with_supply: bool = False):
 
 def best_amount(lines, currency):
     v, conf, supply = _best_amount(lines, currency)
-    if v and currency == "KRW" and (conf < 0.8 or v == supply):
+    # 합계에 붙은 부가세는 합계의 1/11이지 1/10이 아니다: 부가세 줄 금액이 고른 금액의 10%이면 고른 금액은 공급가
+    if v and currency == "KRW":
         # 합계 줄이 깨져 공급가를 골랐으면(부가세 줄에 그 10%가 있음) 합계 = 공급가 + 부가세
         vats = [x for ln in lines if _VAT_LABEL.search(ln) for x in krw_amounts(ln)]
         b = next((x for x in vats if 100 <= x < v and abs(v - 10 * x) <= 10), None)
+        if b is None and (conf < 0.8 or v == supply) and any(_VAT_LABEL.search(ln) for ln in lines):
+            # 항목명과 금액이 따로 읽혀 부가세 줄을 모를 때: 고른 금액 바로 다음 금액 줄이 그 10%이면 부가세
+            for i, ln in enumerate(lines[:-1]):
+                if v in krw_amounts(ln):
+                    nxt = krw_amounts(lines[i + 1])
+                    if nxt and 100 <= nxt[0] < v and abs(v - 10 * nxt[0]) <= 10:
+                        b = nxt[0]
+                        break
         if b is not None:
             return v + b, 0.5, v
     return v, conf, supply
@@ -677,6 +686,10 @@ def extract_from_text(text: str, base_conf: float = 1.0, today=None) -> ReceiptD
     if re.search(r"[가-힣]", text) and not re.search(r"[$€£]|USD|EUR", text):
         # 한글 영수증에서 소수점 뒤 세 자리('57. 000', '51 . 819웜')는 천 단위: 원 글자가 깨지거나 빠져도
         text = re.sub(r"(?<![\d.,:/-])(\d{1,3})\s?[.·]\s?(\d{3})(?![\d.,:])", r"\1,\2", text)
+        # 점 글씨 금액을 Windows OCR이 잡티와 함께 읽은 줄 끝 금액('51* ` 819년l', '5 “ 181원', '57 000휜1'):
+        # 앞 1~3자리와 뒤 3자리 사이에 잡티·빈칸만 있고, 뒤에 원(또는 원이 깨진 글자)이 오거나 줄이 끝나면 천 단위
+        text = re.sub(r"(?m)(?<![\w\d.,:/-])(\d{1,3})[ *`“”\"'.,·•~]{1,5}(\d{3})\s*[원년된尋휜웜윈월왼원뭔]?[l1|I]?\s*$",
+                      r"\1,\2원", text)
     # 가린 자리를 ※·%로 읽은 카드번호('4289-0993-*%***-258※')
     text = re.sub(r"[※＊✱✲]", "*", text)
     text = re.sub(r"(?<=\d{4}-\d{4}-)[*%#]{3,6}(?=-)", "****", text)

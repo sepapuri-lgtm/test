@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional
 
 from . import ai, loader, ocr
-from .config import AI_ENABLED, MappingEntry, get_api_key, load_biz_map
+from .config import AI_ENABLED, MappingEntry, get_api_key, load_biz_cat, load_biz_map
 from .models import ReceiptData, ReceiptItem
 from .normalize import biz_lookup, biz_nos_of, resolve_user, validate
 from .rules import extract_from_text
@@ -39,7 +39,7 @@ def extract_data(item: ReceiptItem, settings: dict) -> ReceiptData:
     return ocr.extract(loader.item_image(item))
 
 
-def finish(item: ReceiptItem, mapping: list[MappingEntry], fuzzy: bool = False, biz_map: dict | None = None) -> None:
+def finish(item: ReceiptItem, mapping: list[MappingEntry], fuzzy: bool = False, biz_map: dict | None = None, biz_cat: dict | None = None) -> None:
     d = item.data
     if not d.biz_nos:
         d.biz_nos = biz_nos_of(d.raw_text)
@@ -50,6 +50,13 @@ def finish(item: ReceiptItem, mapping: list[MappingEntry], fuzzy: bool = False, 
             name = ""
         if name:
             d.set("merchant", name, max(d.conf("merchant"), 0.9))
+    if "category" not in item.manual and d.biz_nos:
+        try:
+            cat = biz_lookup(d.biz_nos, biz_cat if biz_cat is not None else load_biz_cat())
+        except OSError:
+            cat = ""
+        if cat in ("숙박", "음식점", "기타"):
+            d.set("category", cat, 0.9)
     validate(d)
     resolve_user(item, mapping, fuzzy)
 

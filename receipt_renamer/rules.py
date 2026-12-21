@@ -189,7 +189,7 @@ _FARE_LABEL = re.compile(r"요\s*금\s*[총종]\s*[액엑역]|total\s*fa", re.I)
 _TOLL = re.compile(r"통\s*행|toll", re.I)
 _METER_SKIP = re.compile(r"통\s*행|toll|할\s*증|surcharge", re.I)
 _LOOSE_KRW = re.compile(r"(?<![\d,])(\d{1,3}(?:\s?,\s?\d{3})+)")
-_SUPPLY_LABEL = re.compile(r"공\s*급\s*가\s*액?|물품\s*[가기]액|과세\s*물품|공급\s*금액", re.I)
+_SUPPLY_LABEL = re.compile(r"공\s*급\s*가\s*액?|물품\s*[가기]액|과세\s*물품|공급\s*금액|판\s*매\s*금\s*액|과\s*세\s*금\s*액", re.I)
 _VAT_LABEL = re.compile(r"부\s*가\s*세|부가가치세|vat", re.I)
 
 
@@ -602,7 +602,9 @@ _LODGING = re.compile(r"호텔|모텔|펜션|리조트|숙박|여기어때|야�
 _FOOD = re.compile(
     r"식당|음식|카페|커피|coffee|cafe|주점|호프|치킨|피자|레스토랑|restaurant|베이커리|제과|분식|국밥|김밥|고기|갈비|횟집|"
     r"스타벅스|이디야|투썸|메가커피|빽다방|맥도날드|버거|롯데리아|테이블\s*[:：]|소주|맥주|펩시|콜라|사이다|공기밥|메뉴|"
-    r"한식|중식|일식|양식|족발|보쌈|냉면|칼국수|짬뽕|짜장|초밥|라멘|돈까스|삼겹|막걸리|와인|bar\b|pub\b|bistro|diner", re.I)
+    r"한식|중식|일식|양식|족발|보쌈|냉면|칼국수|짬뽕|짜장|초밥|라멘|돈까스|삼겹|막걸리|와인|bar\b|pub\b|bistro|diner|"
+    r"뷔페|쿠우쿠우|다슬기|해장국|해물|수산|횟집|회센터|곱창|막창|닭갈비|삼계탕|감자탕|순대|국수|우동|스시|이자카야|포차|술집|반점|"
+    r"아구|낙지|쭈꾸미|주꾸미|샤브|만두|떡볶이|도시락|밥집|수제비|추어탕|설렁탕|곰탕|순두부|보리밥|쌈밥|식육|정육식당|beer|kitchen|dining", re.I)
 
 
 def detect_category(text: str, merchant: str = "") -> str:

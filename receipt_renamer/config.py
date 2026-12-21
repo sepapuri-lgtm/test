@@ -83,6 +83,27 @@ def save_biz_name(biz_no: str, name: str) -> None:
     save_settings(s)
 
 
+# 사업자번호 → 업종(숙박·음식점). 상호에 업종이 드러나지 않는 가게(다슬기이야기)도 부가세를 빼도록.
+# 사용자가 업종을 직접 고치면 settings.json의 biz_cat에 저장된다
+BIZ_CAT_BUILTIN = {"4588103511": "음식점", "1281231857": "음식점"}
+
+
+def load_biz_cat() -> dict:
+    m = dict(BIZ_CAT_BUILTIN)
+    cat = load_settings().get("biz_cat")
+    if isinstance(cat, dict):
+        m.update({str(k): str(v) for k, v in cat.items() if v})
+    return m
+
+
+def save_biz_category(biz_no: str, category: str) -> None:
+    s = load_settings()
+    cat = s.get("biz_cat") if isinstance(s.get("biz_cat"), dict) else {}
+    cat[biz_no] = category
+    s["biz_cat"] = cat
+    save_settings(s)
+
+
 def get_api_key(settings: dict) -> str:
     return (settings.get("api_key") or os.environ.get("ANTHROPIC_API_KEY") or "").strip()
 

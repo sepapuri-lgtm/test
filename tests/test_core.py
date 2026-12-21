@@ -335,3 +335,24 @@ def test_dot_thousands_and_notice_line():
     assert it.data.merchant == "다슬기이야기"
     assert it.data.card_last4 == "258*" and it.data.card_first4 == "4289"
     assert extract_from_text("Amount paid $22.00\nTotal $22.00").amount == 22.0
+
+
+def test_restaurant_vat_excluded_by_biz_number_and_mapping_258star():
+    from pathlib import Path
+    from receipt_renamer.config import parse_mapping_text
+    from receipt_renamer.extractor import finish
+    from receipt_renamer.models import ReceiptItem
+    from receipt_renamer.normalize import net_amount
+    from receipt_renamer.rules import extract_from_text
+    t = ("다슬기이야기\n128-12-31857\n하나기업카드 신용승인\n4289-0993-*%***-258※ 2026/12/20 23:56:39\n"
+         "판매금액 51.819원\n부 가 세 5.181원\n합 계 57.000원")
+    m, _ = parse_mapping_text("258*,김민배")
+    it = ReceiptItem(Path("x.jpg"), data=extract_from_text(t, 0.6))
+    finish(it, m, biz_map={}, biz_cat={"1281231857": "음식점"})
+    d = it.data
+    assert d.user == "김민배" and d.category == "음식점"
+    assert d.amount == 57000 and net_amount(d) == 51819
+    # 사업자번호 사전이 없어도 이름으로 음식점
+    it2 = ReceiptItem(Path("y.jpg"), data=extract_from_text("쿠우쿠우 일산호수점\n합계 75,800원", 0.6))
+    finish(it2, [], biz_map={}, biz_cat={})
+    assert it2.data.category == "음식점" and net_amount(it2.data) == 75800 - round(75800 / 11)

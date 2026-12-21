@@ -320,3 +320,18 @@ def test_merchant_from_business_number(tmp_path, monkeypatch):
     it2 = ReceiptItem(Path("r2.jpg"), data=extract_from_text(text, 0.6))
     finish(it2, [])
     assert it2.data.merchant == "쿠우쿠우 테스트점"
+
+
+def test_dot_thousands_and_notice_line():
+    from pathlib import Path
+    from receipt_renamer.extractor import finish
+    from receipt_renamer.models import ReceiptItem
+    from receipt_renamer.rules import extract_from_text
+    t = ("다슬기이야기\n128-12-31857\n하나기업카드 신용승인\n4289-0993-*%***-258※ 2026/12/20 23:56:39\n"
+         "판매금액 51.819원\n부 가 세 5.181원\n합 계 57.000원\n가맹점명/주소가 실제와 다른경우 (02)2011-0777 포상금 10만원지급")
+    it = ReceiptItem(Path("x.jpg"), data=extract_from_text(t, 0.6))
+    finish(it, [], biz_map={})
+    assert it.data.amount == 57000
+    assert it.data.merchant == "다슬기이야기"
+    assert it.data.card_last4 == "258*" and it.data.card_first4 == "4289"
+    assert extract_from_text("Amount paid $22.00\nTotal $22.00").amount == 22.0

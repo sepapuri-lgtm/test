@@ -551,6 +551,9 @@ def find_merchant(lines):
         m = _MERCHANT_LABEL.search(ln)
         if not m:
             continue
+        # '가맹점명/주소가 실제와 다른 경우 …' 같은 안내문은 항목이 아니다
+        if re.match(r"\s*/", ln[m.end(1):]) or re.search(r"실제와\s*다른|다른\s*경우|포상금", ln):
+            continue
         if re.search(r"가\s*맹\s*점\s*번\s*호|가맹점\s*no|상호\s*번호", ln, re.I):
             # '가맹점번호'는 가맹점명이 아님. 같은 줄에 '가맹점명'이 따로 있으면 그것을 씀
             if not re.search(r"가\s*맹\s*점\s*명", ln):
@@ -586,7 +589,7 @@ def find_merchant(lines):
         if len(ln) <= 50 and _EN_COMPANY.search(ln) and re.search(r"[A-Za-z가-힣]{2,}", ln):
             return ln.strip(), 0.7
     for ln in lines[:6]:
-        if _HEADER_WORDS.search(ln) or _EN_LABEL.match(ln) or re.search(r"\d{2,}|[:：]", ln) or len(ln) > 40:
+        if _HEADER_WORDS.search(ln) or _EN_LABEL.match(ln) or re.search(r"\d{2,}|[:：]|카드|승인", ln) or len(ln) > 40:
             continue
         if re.search(r"[A-Za-z가-힣]{2,}", ln):
             return ln.strip(), 0.5
@@ -629,6 +632,11 @@ def pos_barcode_date(lines, today=None):
 
 def extract_from_text(text: str, base_conf: float = 1.0, today=None) -> ReceiptData:
     """텍스트에서 영수증 항목을 뽑는다. base_conf로 신뢰도 상한을 정한다(OCR은 0.6)."""
+    # '57.000원'처럼 천 단위를 점으로 찍은 영수증: '원' 앞의 금액만 쉼표로 바꾼다(달러 소수점은 그대로)
+    text = re.sub(r"(?<![\d.,])(\d{1,3}(?:\.\d{3})+)(?=\s*원)", lambda m: m.group(1).replace(".", ","), text)
+    # 가린 자리를 ※·%로 읽은 카드번호('4289-0993-*%***-258※')
+    text = re.sub(r"[※＊✱✲]", "*", text)
+    text = re.sub(r"(?<=\d{4}-\d{4}-)[*%#]{3,6}(?=-)", "****", text)
     lines = _lines(text)
     d = ReceiptData(raw_text=text)
     cap = lambda c: min(c, base_conf) if c else 0.0  # noqa: E731

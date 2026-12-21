@@ -412,7 +412,7 @@ const extOf = f => (f.name.match(/\.[^.]+$/) || [""])[0].toLowerCase();
 // ---------------------------------------------------------------- 상태
 // 가맹점 사전: 사업자등록번호(숫자 10자리) → 가맹점 이름. 상호 줄을 OCR이 깨뜨려도 번호로 이름을 찾는다.
 // 기본 항목 + 사용자가 가맹점을 직접 고치면 그 영수증의 번호로 저장된다(S.biz)
-const BIZ_BUILTIN = { "4588103511": "쿠우쿠우 일산호수점" };
+const BIZ_BUILTIN = { "4588103511": "쿠우쿠우 일산호수점", "1281231857": "다슬기이야기" };
 function bizNosOf(text) {
   const out = [];
   for (const m of String(text || "").matchAll(/(?<![\w-])(\d{3})\s?-\s?(\d{2})\s?-\s?(\d{5})(?!\d)/g)) out.push(m[1] + m[2] + m[3]);
@@ -805,7 +805,9 @@ async function readCardLine(worker, src, data) {
   return first.size ? { first, last4 } : null;
 }
 function ruleExtract(text) {
-  text = text.replace(R.spacedComma, ",");
+  text = text.replace(R.spacedComma, ",")
+    .replace(/[※＊✱✲]/g, "*").replace(/(?<=\d{4}-\d{4}-)[*%#]{3,6}(?=-)/g, "****")  // 가린 자리를 ※·%로 읽은 '4289-0993-*%***-258※'
+    .replace(/(?<![\d.,])(\d{1,3}(?:\.\d{3})+)(?=\s*원)/g, x => x.replace(/\./g, ","));  // '57.000원'처럼 점으로 찍은 천 단위
   const body = text.split("\n").filter(l => !TOLL.test(l)).join("\n");  // 통행료 줄 금액은 합계 후보가 아니다
   // 날짜를 못 읽으면 POS 바코드 번호 앞의 YYMMDD('*261028HSB000105…')
   const bar = text.match(/\*(\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])[A-Z]{2,}\d/);
@@ -834,7 +836,11 @@ function ruleExtract(text) {
   if ((m = text.match(R.billTo)) && !SIGNER_STOP.has(m[1]) && !NOT_A_PERSON.test(m[1]) && !/\b(street|road|ave|city|korea|hotel|inc|ltd|llc|pbc|corp)\b/i.test(m[1])) d.billTo = m[1];
   for (const s of text.matchAll(R.signer)) { const name = cleanSigner(s[1]); if (name) { d.signer = name; break; } }
   if ((m = text.match(R.approval) || text.match(R.approvalSlash))) d.approval_no = m[1];
-  if ((m = text.match(R.merchant) || text.match(R.merchantEn))) d.merchant = m[1].trim();
+  // 항목명 뒤 값이 숫자로 시작하면('가맹점NO 0097…'을 '가맹점 0097…'로 읽음) 또는 '/'로 시작하면('가맹점명/주소가 …' 안내문) 상호가 아니다
+  const okName = v => v && !/^[\d(/]/.test(v) && !/실제와\s*다른|다른\s*경우|포상금/.test(v);
+  const lab = [...text.matchAll(new RegExp(R.merchant.source, "g"))].map(x => x[1].trim()).find(okName);
+  if (lab) d.merchant = lab;
+  else if ((m = text.match(R.merchantEn))) d.merchant = m[1].trim();
   else d.merchant = bizLineMerchant(text);
   // 업종: 가맹점명으로 못 정하면 숙박 앱 거래내역서·음식점 업태 문구로
   d.category = categorize(d.merchant) || (/여기어때|야놀자|에어비앤비|airbnb|숙박|체크\s*인|\d\s*박\)/i.test(text) ? "숙박" : /일반\s*음식점|휴게\s*음식점|테[이미]블\s*[:：]|\bTABLE\b|공기\s*밥|소주|맥주|콜라|사이다|펩시|아메리카노|라떼/i.test(text) ? "음식점" : "");
@@ -926,7 +932,7 @@ async function ocrExtractOne(it, signal) {
   it.raw = it.text ? [it.text] : [];
   if (it.text) d = ruleExtract(it.text);  // 텍스트 PDF는 OCR보다 정확한 글자를 그대로 쓴다
   else {
-    const worker = await getOcr(), votes = new Map(), timeVotes = new Map(), dateVotes = new Map(), first4Reads = new Set(), tollSeen = new Set(), boxVals = new Set();
+    const worker = await getOcr(), allNums = new Set(), votes = new Map(), timeVotes = new Map(), dateVotes = new Map(), first4Reads = new Set(), tollSeen = new Set(), boxVals = new Set();
     let meter = false;
     const reads = [];  // 카드번호 줄 다시 읽기용(판독한 그림과 줄 위치)
     for (const v of ocrVariants(canvasOf(await loadImage(it.preview)))) {
@@ -954,9 +960,14 @@ async function ocrExtractOne(it, signal) {
       const vt = vatTotal(text);  // 공급가액 + 부가세 = 합계가 맞아떨어지면 항목명이 붙은 것만큼 믿을 만하다
       const addon = addonTotal(text);  // 운행 요금 + 부가서비스 요금이 둘 다 읽혔으면 그 합이 결제 총액
       const ft = fareTotalOf(text);
+      // 판매금액(공급가)과 부가세(공급가의 10%)가 읽혔으면 둘의 합이 합계: 합계 줄이 깨져 읽혀도('57. 0D0O¥') 공급가를 고르지 않게
+      const grouped = [...new Set([...text.replace(/(?<![\d.,])(\d{1,3}(?:\.\d{3})+)(?=\s*원)/g, x => x.replace(/\./g, ",")).matchAll(R.grouped)].map(x => +x[1].replace(/,/g, "")))];
+      for (const n of grouped) allNums.add(n);
+      const sv = kw.map(a => grouped.find(b => b < a && Math.abs(a - 10 * b) <= 10) != null ? a + grouped.find(b => b < a && Math.abs(a - 10 * b) <= 10) : null).find(x => x != null);
       if (boxFare) votes.set(boxFare, (votes.get(boxFare) || 0) + 1);  // 잘라 다시 읽은 값은 한 표만(다른 판독과 맞아야 믿는다)
       if (ft) votes.set(ft, (votes.get(ft) || 0) + 3);  // 요금총액 줄이 읽혔으면 가장 믿는다
       else if (addon) votes.set(addon, (votes.get(addon) || 0) + 2);
+      else if (sv && !kw.includes(sv)) votes.set(sv, (votes.get(sv) || 0) + 2);
       else if (kw.length) for (const n of kw) votes.set(n, (votes.get(n) || 0) + 2);
       else if (fares.length) { const n = Math.max(...fares, ...won); votes.set(n, (votes.get(n) || 0) + 2); }  // 요금총액(Total Fare)
       else if (vt) votes.set(vt, (votes.get(vt) || 0) + 2);
@@ -1011,6 +1022,12 @@ async function ocrExtractOne(it, signal) {
     if (votes.size && d.currency === "KRW") {
       const ranked = [...votes].sort((a, b) => b[1] - a[1] || b[0] - a[0]);  // 많이 나온 값, 같으면 큰 값
       d.amount = ranked[0][0];
+      // 고른 값이 공급가였으면(다른 판독에 그 10%인 부가세가 있음) 합계 = 공급가 + 부가세
+      const vat = [...allNums].find(b => b >= 100 && b < d.amount && Math.abs(d.amount - 10 * b) <= 10);
+      if (vat != null && !votes.has(d.amount + vat) || (vat != null && votes.get(d.amount + vat) < ranked[0][1])) {
+        it.note = `합계 줄이 흐려 판매금액 ${money(d.amount)} + 부가세 ${money(vat)}로 계산했습니다.`;
+        d.supply = d.amount; d.amount += vat; d.conf.amount = 0.5;
+      }
       if (ranked[0][1] <= 1 && boxVals.has(d.amount)) {  // 요금총액 칸을 잘라 다시 읽은 값 하나뿐
         d.conf.amount = 0.3;
         it.note = "요금총액 숫자가 흐려 따로 다시 읽은 값입니다. 사진을 확대해 금액을 확인하세요.";

@@ -64,7 +64,7 @@ def save_settings(s: dict) -> None:
 
 # 가맹점 사전: 사업자등록번호(숫자 10자리) → 가맹점 이름. 상호 줄을 OCR이 깨뜨려도 번호로 이름을 찾는다.
 # 기본 항목 + 사용자가 가맹점을 직접 고치면 settings.json의 biz_map에 저장된다
-BIZ_BUILTIN = {"4588103511": "쿠우쿠우 일산호수점"}
+BIZ_BUILTIN = {"4588103511": "쿠우쿠우 일산호수점", "1281231857": "다슬기이야기"}
 
 
 def load_biz_map() -> dict:

@@ -434,3 +434,19 @@ def test_kakao_taxi_alias_card_next_line_and_no_vat():
     d = it.data
     assert d.card_first4 == "4289" and d.user == "김민배"
     assert d.amount == 26300 and net_amount(d) == 26300 and d.category == "기타"
+
+
+def test_bracket_store_label_and_e_signature_notice():
+    """'[매장명] 우미스시' 가맹점, 'NOTICE: 전자서명전표'·'전표 매입사'는 결재자 이름이 아님."""
+    from pathlib import Path
+    from receipt_renamer.config import parse_mapping_text
+    from receipt_renamer.extractor import finish
+    from receipt_renamer.models import ReceiptItem
+    from receipt_renamer.rules import extract_from_text
+    t = ("[영수증]\n[매장명] 우미스시\n[사업자] 128-33-33559\n[대표자] 양창환 [TEL] 031-919-4009\n"
+         "[매출일] 2026-12-21 21:56:23 01-양창환\n합 계 금 액 133,000\n부가세 과세물품가액 120,910\n부 가 세 12,090\n"
+         "카 드 번 호: 4289-09**-****-2583\n전표 매입사: 하나\n승 인 금 액: 133,000\nNOTICE: 전자서명전표\n")
+    it = ReceiptItem(Path("u.jpg"), data=extract_from_text(t, 0.6))
+    finish(it, parse_mapping_text("258*,김민배")[0], biz_map={}, biz_cat={})
+    assert it.data.merchant == "우미스시" and it.data.approver_name == ""
+    assert it.data.user == "김민배" and it.data.amount == 133000

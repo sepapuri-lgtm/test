@@ -514,16 +514,17 @@ def _norm_company(c):
 
 
 # 결재자·서명 칸의 사람 이름
-_APPROVER_LABEL = re.compile(r"(결\s*재\s*자|결\s*제\s*자|서\s*명\s*자|서\s*명|카드\s*소지자|소\s*지\s*자|사\s*용\s*자|이용자|성명)\s*[:：]?\s*(.*)")
+_APPROVER_LABEL = re.compile(r"(?<![가-힣])(결\s*재\s*자|결\s*제\s*자|서\s*명\s*자|서\s*명|카드\s*소지자|소\s*지\s*자|사\s*용\s*자|이용자|성명)\s*[:：]?\s*(.*)")
 NAME_STOPWORDS = {"서명", "본인", "고객", "법인", "회사", "카드", "사용자", "결제자", "결재자", "소지자", "이용자",
-                  "성명", "확인", "님", "귀하", "대표", "고객님", "회원", "개인", "법인카드", "서명란", "결제", "승인"}
+                  "성명", "확인", "님", "귀하", "대표", "고객님", "회원", "개인", "법인카드", "서명란", "결제", "승인",
+                  "전표", "매입사", "완료", "생략", "필요", "없음", "대상", "전자", "무서명", "일시불", "할부", "금액"}
 
 
 def is_person_name(s: str) -> bool:
     s = (s or "").strip()
     if not re.fullmatch(r"[가-힣]{2,4}", s):
         return False
-    if s in NAME_STOPWORDS or any(w in s for w in ("법인", "회사", "주식", "카드", "서명", "고객", "본인")):
+    if s in NAME_STOPWORDS or any(w in s for w in ("법인", "회사", "주식", "카드", "서명", "고객", "본인", "전표", "매입")):
         return False
     return True
 
@@ -568,7 +569,7 @@ def find_bill_to(lines):
 # ------------------------------------------------------------------ 가맹점
 
 _MERCHANT_LABEL = re.compile(
-    r"(가\s*맹\s*점\s*명|가\s*맹\s*점|상\s*호\s*명|상\s*호|판\s*매\s*자|판매처|사용처|이용\s*가맹점|merchant|store)\s*[:：]?\s*(.*)",
+    r"(가\s*맹\s*점\s*명|가\s*맹\s*점|상\s*호\s*명|상\s*호|매\s*장\s*명|점\s*포\s*명|판\s*매\s*자|판매처|사용처|이용\s*가맹점|merchant|store)\s*[\]】)]?\s*[:：]?\s*(.*)",
     re.I)
 _MERCHANT_SKIP = re.compile(r"번호|주소|전화|tel|대표|사업자|no\.?$", re.I)
 _HEADER_WORDS = re.compile(

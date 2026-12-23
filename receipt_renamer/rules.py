@@ -461,6 +461,12 @@ def find_card_alias_first4(lines):
         m = _KAKAO_CARD_ALIAS.search(ln)
         if m and "번호" not in m.group(1):
             return m.group(2), m.group(1)
+    # '결제 수단 신용/체크카드' 다음 줄에 별칭과 번호만 있는 경우('나래법인 4289')
+    for i, ln in enumerate(lines):
+        m = re.fullmatch(r"([가-힣A-Za-z]{2,10})\s*(\d{4})", ln)
+        if m and not re.search(r"번호|시간|일시|요금|금액|서울|경기", m.group(1)) and any(
+                re.search(r"결제\s*수단|체크\s*카드|신용", x) for x in lines[max(0, i - 3):i]):
+            return m.group(2), m.group(1)
     return "", ""
 
 

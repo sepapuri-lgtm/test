@@ -416,3 +416,21 @@ def test_taxi_never_vat_excluded():
     finish(it, [], biz_map={}, biz_cat={})
     assert it.data.category == "기타"
     assert net_amount(it.data) == it.data.amount
+
+
+def test_kakao_taxi_alias_card_next_line_and_no_vat():
+    """카카오T 화면(실제 OCR): '결제 수단 신용/체크카드' 다음 줄 '나래법인 4289', 도착지가 국밥집이어도 택시."""
+    from pathlib import Path
+    from receipt_renamer.config import parse_mapping_text
+    from receipt_renamer.extractor import finish
+    from receipt_renamer.models import ReceiptItem
+    from receipt_renamer.normalize import net_amount
+    from receipt_renamer.rules import extract_from_text
+    t = ("택시 이용 상세\n요금 정보\n26,122원\n웰빙콩나물국밥\n서울 은평구 통일로78가길 27\n2209 - 2248\n"
+         "운행 요금(미터기요금)\n결제 금액\n결제 수단\n결제 일시\n박남수\n캡시\n26,300원\n26,300원\n"
+         "신용/체크카드\n나래법인 4289\n26.12.21 2248\n")
+    it = ReceiptItem(Path("k.jpg"), data=extract_from_text(t, 0.6))
+    finish(it, parse_mapping_text("258*,김민배\n4289****,김민배")[0], biz_map={}, biz_cat={})
+    d = it.data
+    assert d.card_first4 == "4289" and d.user == "김민배"
+    assert d.amount == 26300 and net_amount(d) == 26300 and d.category == "기타"

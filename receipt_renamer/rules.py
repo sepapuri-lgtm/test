@@ -654,7 +654,18 @@ _FOOD = re.compile(
     r"아구|낙지|쭈꾸미|주꾸미|샤브|만두|떡볶이|도시락|밥집|수제비|추어탕|설렁탕|곰탕|순두부|보리밥|쌈밥|식육|정육식당|beer|kitchen|dining", re.I)
 
 
+# 교통·주유·주차 영수증은 글자 일부가 음식점 단어처럼 읽혀도 부가세를 빼지 않는다
+_TRANSPORT = re.compile(r"택시|카카오\s*T|kakao\s*t|모빌리티|운수|교통|코레일|korail|SRT|고속버스|버스|지하철|"
+                        r"주차|주유|하이패스|도로공사|톨게이트|우버|uber|타다|아이엠택시", re.I)
+
+
+def is_transport(merchant: str, text: str = "") -> bool:
+    return bool(_TRANSPORT.search(merchant or "")) or bool(re.search(r"택시|운행\s*요금|승차|하차", text or ""))
+
+
 def detect_category(text: str, merchant: str = "") -> str:
+    if is_transport(merchant, text):
+        return "기타"
     t = f"{merchant}\n{text}"
     if _LODGING.search(t):
         return "숙박"

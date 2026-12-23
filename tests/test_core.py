@@ -403,3 +403,16 @@ def test_windows_ocr_garbled_dot_amounts():
     # 주소·전화번호 숫자는 금액으로 바꾸지 않는다
     it = ReceiptItem(Path("y.jpg"), data=extract_from_text("주화로 210 우리프라자105,10\n0319190057\n합계 12,000원", 0.6))
     assert it.data.amount == 12000
+
+
+def test_taxi_never_vat_excluded():
+    from pathlib import Path
+    from receipt_renamer.extractor import finish
+    from receipt_renamer.models import ReceiptItem
+    from receipt_renamer.normalize import net_amount
+    from receipt_renamer.rules import extract_from_text
+    t = "카카오T\n카카오택시\n운행 요금 26,300원\n결제금액 26,300원\n쭈꾸미 국수 메뉴 아구 고기\n2026.12.21 18:20"
+    it = ReceiptItem(Path("k.jpg"), data=extract_from_text(t, 0.6))
+    finish(it, [], biz_map={}, biz_cat={})
+    assert it.data.category == "기타"
+    assert net_amount(it.data) == it.data.amount

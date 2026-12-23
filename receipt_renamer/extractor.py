@@ -9,7 +9,7 @@ from . import ai, loader, ocr
 from .config import AI_ENABLED, MappingEntry, get_api_key, load_biz_cat, load_biz_map
 from .models import ReceiptData, ReceiptItem
 from .normalize import biz_lookup, biz_nos_of, resolve_user, validate
-from .rules import extract_from_text
+from .rules import extract_from_text, is_transport
 
 TEXT_PDF_CONF = 0.9
 
@@ -55,8 +55,10 @@ def finish(item: ReceiptItem, mapping: list[MappingEntry], fuzzy: bool = False, 
             cat = biz_lookup(d.biz_nos, biz_cat if biz_cat is not None else load_biz_cat())
         except OSError:
             cat = ""
-        if cat in ("숙박", "음식점", "기타"):
+        if cat in ("숙박", "음식점", "기타") and not (cat != "기타" and is_transport(d.merchant)):
             d.set("category", cat, 0.9)
+    if "category" not in item.manual and d.category != "기타" and is_transport(d.merchant):
+        d.set("category", "기타", 0.9)  # 택시 등은 부가세를 빼지 않는다
     validate(d)
     resolve_user(item, mapping, fuzzy)
 

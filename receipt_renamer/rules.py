@@ -304,6 +304,12 @@ def _vat_triplet(all_amounts: list[float], with_supply: bool = False):
 
 def best_amount(lines, currency):
     v, conf, supply = _best_amount(lines, currency)
+    if v and currency == "KRW" and not supply:
+        # 공급가액 줄을 못 읽었어도 합계의 1/11쯤 되는 금액(부가세)이 있으면 공급가 = 합계 - 부가세
+        # (133,000 - 12,090 = 120,910: 133,000÷11 반올림 12,091로 계산하면 1원 틀린다)
+        cands = {x for ln in lines for x in krw_amounts(ln) if 0 < x < v and abs(x - v / 11) <= 2}
+        if len(cands) == 1:
+            supply = v - cands.pop()
     # 합계에 붙은 부가세는 합계의 1/11이지 1/10이 아니다: 부가세 줄 금액이 고른 금액의 10%이면 고른 금액은 공급가
     if v and currency == "KRW":
         # 합계 줄이 깨져 공급가를 골랐으면(부가세 줄에 그 10%가 있음) 합계 = 공급가 + 부가세

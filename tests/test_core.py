@@ -450,3 +450,16 @@ def test_bracket_store_label_and_e_signature_notice():
     finish(it, parse_mapping_text("258*,김민배")[0], biz_map={}, biz_cat={})
     assert it.data.merchant == "우미스시" and it.data.approver_name == ""
     assert it.data.user == "김민배" and it.data.amount == 133000
+
+
+def test_supply_from_vat_line_when_supply_label_garbled():
+    from pathlib import Path
+    from receipt_renamer.extractor import finish
+    from receipt_renamer.models import ReceiptItem
+    from receipt_renamer.normalize import net_amount
+    from receipt_renamer.rules import extract_from_text
+    t = "[매장명] 우미스시\n합 계 금 액 133,000\n부가세 과세뭄픔가액 12O,91O\n부 가 세 12,090\n받을 금액 133,000\n"
+    it = ReceiptItem(Path("u.jpg"), data=extract_from_text(t, 0.6))
+    finish(it, [], biz_map={}, biz_cat={"x": "음식점"})
+    it.data.category = "음식점"
+    assert it.data.amount == 133000 and net_amount(it.data) == 120910
